@@ -5,13 +5,24 @@ import {
   BillingController,
   BillingReturnController,
 } from './billing.controller';
+import { RedeemService } from './redeem.service';
 import { BillingService } from './billing.service';
 import { TheTellerService } from './theteller.service';
 
 @Module({
   imports: [BillingCoreModule],
   controllers: [BillingController, BillingReturnController],
-  providers: [BillingService, BillingAdminService, TheTellerService],
-  exports: [BillingService, BillingAdminService, BillingCoreModule],
+  providers: [
+    BillingService,
+    BillingAdminService,
+    TheTellerService,
+    RedeemService,
+  ],
+  exports: [
+    BillingService,
+    BillingAdminService,
+    RedeemService,
+    BillingCoreModule,
+  ],
 })
 export class BillingModule {}

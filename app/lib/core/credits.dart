@@ -36,7 +36,7 @@ class CreditEntry {
     createdAt: DateTime.parse(json['createdAt'] as String),
   );
 
-  /// SIGNUP_BONUS, PURCHASE, USAGE, ADJUSTMENT or REFUND
+  /// SIGNUP_BONUS, PURCHASE, REDEMPTION, USAGE, ADJUSTMENT or REFUND
   final String type;
   final double credits;
   final String? note;
@@ -56,9 +56,24 @@ class CreditEntry {
     },
     'PURCHASE' => note ?? 'Credits bought',
     'SIGNUP_BONUS' => 'Welcome credits',
+    'REDEMPTION' => note ?? 'Code redeemed',
     'REFUND' => note ?? 'Refund',
     _ => note ?? 'Credits added',
   };
+}
+
+/// What redeeming a code gave: the credits it was worth and the balance afterwards.
+@immutable
+class RedeemResult {
+  const RedeemResult({required this.credits, required this.balance});
+
+  factory RedeemResult.fromJson(Map<String, dynamic> json) => RedeemResult(
+    credits: (json['credits'] as num).toDouble(),
+    balance: (json['balance'] as num).toDouble(),
+  );
+
+  final double credits;
+  final double balance;
 }
 
 /// What an account used over the last 30 days, as the AI providers counted it.

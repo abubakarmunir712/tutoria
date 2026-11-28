@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Put,
@@ -12,10 +13,15 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BillingAdminService } from '../billing/billing-admin.service';
+import { RedeemService } from '../billing/redeem.service';
 import { AdminGuard } from './admin.guard';
 import { StudentsQuery } from './admin.dto';
 import {
   AdjustDto,
+  CodeActiveDto,
+  CodesQuery,
+  GenerateCodesDto,
+  ImportCodesDto,
   ModelDto,
   PackDto,
   PaymentsQuery,
@@ -25,7 +31,10 @@ import {
 @UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('admin/billing')
 export class AdminBillingController {
-  constructor(private readonly billing: BillingAdminService) {}
+  constructor(
+    private readonly billing: BillingAdminService,
+    private readonly codes: RedeemService,
+  ) {}
 
   @Get()
   overview() {
@@ -91,5 +100,44 @@ export class AdminBillingController {
   @Post('grant-newcomers')
   grant(@Body() dto: AdjustDto) {
     return this.billing.grantToNewcomers(dto.credits, dto.note);
+  }
+
+  // --- Redeem codes
+
+  @Get('codes')
+  listCodes(@Query() q: CodesQuery) {
+    return this.codes.list(q);
+  }
+
+  /** Bulk import: one `CODE,credits[,uses]` per line. */
+  @Post('codes/import')
+  importCodes(@Body() dto: ImportCodesDto) {
+    return this.codes.import({
+      text: dto.text,
+      batch: dto.batch,
+      maxUses: dto.maxUses,
+      expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+    });
+  }
+
+  @Post('codes/generate')
+  generateCodes(@Body() dto: GenerateCodesDto) {
+    return this.codes.generate({
+      ...dto,
+      expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+    });
+  }
+
+  @Patch('codes/:id')
+  setCodeActive(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CodeActiveDto,
+  ) {
+    return this.codes.setActive(id, dto.active);
+  }
+
+  @Delete('codes/:id')
+  deleteCode(@Param('id', ParseUUIDPipe) id: string) {
+    return this.codes.remove(id);
   }
 }

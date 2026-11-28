@@ -1,5 +1,6 @@
 // Credits: the balance and packs on the Credits screen, buying through the payment page and
 // waiting for confirmation, the Profile entry, and what a child sees when they run out.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +42,7 @@ void main() {
     expect(e('USAGE', kind: 'ASK_IMAGE').label, 'Homework photo');
     expect(e('USAGE', kind: 'GRADE').label, 'Quiz marking');
     expect(e('SIGNUP_BONUS').label, 'Welcome credits');
+    expect(e('REDEMPTION', note: 'Code ABCD-1234').label, 'Code ABCD-1234');
     expect(e('PURCHASE', note: 'Popular pack').label, 'Popular pack');
   });
 
@@ -82,7 +84,12 @@ void main() {
     expect(find.text('+10% bonus'), findsOneWidget);
     expect(find.text('GHS 12.00'), findsOneWidget);
     expect(find.text('GHS 60.00'), findsOneWidget);
-    // usage as the AI providers counted it
+    // usage as the AI providers counted it (further down, past the redeem card)
+    await t.dragUntilVisible(
+      find.text('Tutor question'),
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
     expect(find.text('42'), findsOneWidget);
     expect(find.text('91.0K'), findsOneWidget);
     expect(find.text('12.5K'), findsOneWidget);
@@ -90,6 +97,39 @@ void main() {
     expect(find.text('Tutor question'), findsOneWidget);
     expect(find.text('+550'), findsOneWidget);
     expect(find.text('-0.4'), findsOneWidget);
+  });
+
+  testWidgets('a code is redeemed for credits and the balance moves', (
+    t,
+  ) async {
+    final api = FakeApi(me: parentMe)
+      ..credits = const CreditSummary(balance: 10, enforced: true);
+    await pumpApp(t, const CreditsScreen(), api: api);
+    await settle(t);
+    expect(find.text('10'), findsWidgets);
+
+    await t.enterText(find.byType(TextField).first, 'welcome-2026');
+    await t.tap(find.text('Redeem'));
+    await settle(t);
+
+    expect(api.redeemed, ['welcome-2026']);
+    expect(find.text('25 credits added'), findsOneWidget);
+    expect(find.text('35'), findsWidgets);
+  });
+
+  testWidgets('a code the server refuses says why and adds nothing', (t) async {
+    final api = FakeApi(me: parentMe)
+      ..credits = const CreditSummary(balance: 10, enforced: true)
+      ..redeemError = ApiException(400, 'This code has already been used.');
+    await pumpApp(t, const CreditsScreen(), api: api);
+    await settle(t);
+
+    await t.enterText(find.byType(TextField).first, 'USED-0001');
+    await t.tap(find.text('Redeem'));
+    await settle(t);
+
+    expect(find.text('This code has already been used.'), findsOneWidget);
+    expect(find.textContaining('credits added'), findsNothing);
   });
 
   testWidgets(

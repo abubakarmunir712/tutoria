@@ -39,6 +39,9 @@ class _CreditsScreenState extends State<CreditsScreen>
   String? _pendingId; // a payment we are waiting on
   DateTime? _pendingSince;
   Timer? _poll;
+  final _code = TextEditingController();
+  bool _redeeming = false;
+  String? _redeemError;
 
   @override
   void initState() {
@@ -51,6 +54,7 @@ class _CreditsScreenState extends State<CreditsScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
+    _code.dispose();
     super.dispose();
   }
 
@@ -78,6 +82,39 @@ class _CreditsScreenState extends State<CreditsScreen>
       }
     }
     await store.refresh(_owner);
+  }
+
+  Future<void> _redeem() async {
+    final code = _code.text.trim();
+    if (code.isEmpty || _redeeming) return;
+    setState(() {
+      _redeeming = true;
+      _redeemError = null;
+    });
+    try {
+      final result = await context.read<ApiClient>().redeemCode(code);
+      if (!mounted) return;
+      _code.clear();
+      context.read<CreditsStore>().applyBalance(result.balance);
+      FocusScope.of(context).unfocus();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${formatCredits(result.credits)} credits added'),
+        ),
+      );
+      await context.read<CreditsStore>().refresh(_owner);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _redeemError = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _redeemError =
+              'Could not redeem the code. Check your connection.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _redeeming = false);
+    }
   }
 
   Future<void> _buy(CreditPack pack) async {
@@ -199,6 +236,37 @@ class _CreditsScreenState extends State<CreditsScreen>
                   style: TText.small.copyWith(color: TColors.danger),
                 ),
               ],
+              const SizedBox(height: TSpace.xl),
+              Text('Have a code?', style: TText.heading),
+              const SizedBox(height: TSpace.md),
+              TCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TTextField(
+                      controller: _code,
+                      hint: 'Enter your code',
+                      icon: Icons.confirmation_number_outlined,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _redeem(),
+                    ),
+                    if (_redeemError != null) ...[
+                      const SizedBox(height: TSpace.sm),
+                      Text(
+                        _redeemError!,
+                        style: TText.small.copyWith(color: TColors.danger),
+                      ),
+                    ],
+                    const SizedBox(height: TSpace.md),
+                    TButton(
+                      label: 'Redeem',
+                      loading: _redeeming,
+                      onPressed: _redeem,
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: TSpace.xl),
               Text('Buy credits', style: TText.heading),
               const SizedBox(height: TSpace.md),

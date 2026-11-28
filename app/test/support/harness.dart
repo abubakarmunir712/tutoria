@@ -365,6 +365,11 @@ class FakeApi extends ApiClient {
     ],
   );
   final checkouts = <String>[];
+  final redeemed = <String>[];
+
+  /// What redeeming a code does: set [redeemError] to refuse it.
+  ApiException? redeemError;
+  var redeemWorth = 25.0;
   var paymentChecks = <PaymentState>[
     const PaymentState(status: 'PENDING', credits: 550),
   ];
@@ -389,6 +394,15 @@ class FakeApi extends ApiClient {
       paymentId: 'pay-1',
       checkoutUrl: 'https://checkout-test.theteller.net/checkout/abc',
     );
+  }
+
+  @override
+  Future<RedeemResult> redeemCode(String code) async {
+    redeemed.add(code);
+    final e = redeemError;
+    if (e != null) throw e;
+    credits = credits.withBalance(credits.balance + redeemWorth);
+    return RedeemResult(credits: redeemWorth, balance: credits.balance);
   }
 
   @override

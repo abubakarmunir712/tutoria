@@ -370,3 +370,48 @@ export const grantNewcomers = (credits: number, note: string) =>
     method: "POST",
     body: { credits, note },
   })
+
+export interface RedeemCodeRow {
+  id: string
+  code: string
+  credits: number
+  maxUses: number
+  uses: number
+  batch: string | null
+  active: boolean
+  expiresAt: string | null
+  createdAt: string
+}
+export interface CodeList {
+  total: number
+  redeemed: number
+  creditsRedeemed: number
+  batches: (string | null)[]
+  codes: RedeemCodeRow[]
+}
+export interface CodeImportResult {
+  created: number
+  credits: number
+  alreadyExisted: string[]
+  problems: { line: number; text: string; reason: string }[]
+}
+export interface CodeOptions {
+  batch?: string
+  maxUses?: number
+  expiresAt?: string
+}
+export const getCodes = (q: { search?: string; batch?: string; status?: string }) => {
+  const p = new URLSearchParams({ take: "50" })
+  for (const [k, v] of Object.entries(q)) if (v) p.set(k, v)
+  return request<CodeList>(`/admin/billing/codes?${p}`)
+}
+export const importCodes = (text: string, o: CodeOptions) =>
+  request<CodeImportResult>("/admin/billing/codes/import", { method: "POST", body: { text, ...o } })
+export const generateCodes = (count: number, credits: number, o: CodeOptions) =>
+  request<{ created: number; codes: string[] }>("/admin/billing/codes/generate", {
+    method: "POST",
+    body: { count, credits, ...o },
+  })
+export const setCodeActive = (id: string, active: boolean) =>
+  request<{ ok: boolean }>(`/admin/billing/codes/${id}`, { method: "PATCH", body: { active } })
+export const deleteCode = (id: string) => request<{ ok: boolean }>(`/admin/billing/codes/${id}`, { method: "DELETE" })

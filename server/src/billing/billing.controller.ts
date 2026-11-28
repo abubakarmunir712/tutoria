@@ -9,10 +9,11 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { IsUUID } from 'class-validator';
+import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BillingService } from './billing.service';
+import { RedeemService } from './redeem.service';
 import { returnPage } from './return-page';
 
 class CheckoutDto {
@@ -20,10 +21,26 @@ class CheckoutDto {
   packId!: string;
 }
 
+class RedeemDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  code!: string;
+}
+
 @UseGuards(JwtAuthGuard)
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly redeem: RedeemService,
+  ) {}
+
+  /** Turns a redeem code into credits. */
+  @Post('redeem')
+  redeemCode(@CurrentUser() userId: string, @Body() dto: RedeemDto) {
+    return this.redeem.redeem(userId, dto.code);
+  }
 
   /** Balance, recent credit movements and the last 30 days of use. */
   @Get('credits')

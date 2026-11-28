@@ -7,7 +7,12 @@ import {
   confirmModel,
   createModel,
   createPack,
+  deleteCode,
   deletePack,
+  generateCodes,
+  getCodes,
+  importCodes,
+  setCodeActive,
   getAccounts,
   getBilling,
   getPayments,
@@ -18,7 +23,9 @@ import {
   type AccountRow,
   type AiModel,
   type Billing,
+  type CodeImportResult,
   type CreditPack,
+  type RedeemCodeRow,
 } from "@/lib/api"
 import { ago, num, usd } from "@/lib/format"
 import { usePoll } from "@/lib/use-poll"
@@ -83,6 +90,7 @@ export function BillingPage() {
       <SettingsCard b={b} onSaved={billing.reload} />
       <ModelsCard models={b.models} onChanged={billing.reload} />
       <PacksCard b={b} onChanged={billing.reload} />
+      <CodesCard />
       <PaymentsCard />
       <AccountsCard />
     </div>
@@ -516,6 +524,226 @@ function AccountsCard() {
           </table>
         </div>
       )}
+    </Card>
+  )
+}
+
+const dateOnly = (v: string) => (v ? new Date(`${v}T23:59:59`).toISOString() : undefined)
+
+/** Download text as a file (a CSV of the codes just made, so they can be printed or sent). */
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }))
+  const a = document.createElement("a")
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function CodeRowView({ c, onChanged }: { c: RedeemCodeRow; onChanged: () => void }) {
+  const act = useAction()
+  const expired = c.expiresAt !== null && new Date(c.expiresAt) < new Date()
+  const left = c.maxUses - c.uses
+  return (
+    <tr className="border-t">
+      <td className="py-2 font-mono text-xs">{c.code}</td>
+      <td className="py-2 text-right tabular-nums">{credits(c.credits)}</td>
+      <td className="py-2 text-right tabular-nums">{c.uses} / {c.maxUses}</td>
+      <td className="py-2">{c.batch ?? "–"}</td>
+      <td className="py-2">
+        {!c.active ? (
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-700">Off</span>
+        ) : expired ? (
+          <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">Expired</span>
+        ) : left <= 0 ? (
+          <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-bold text-yellow-800">Used up</span>
+        ) : (
+          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">Ready</span>
+        )}
+        {c.expiresAt && <div className="text-xs text-muted-foreground">until {new Date(c.expiresAt).toLocaleDateString("en-GB")}</div>}
+      </td>
+      <td className="py-2 text-right">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button type="button" variant="outline" disabled={act.busy} onClick={() => void act.run(async () => { await setCodeActive(c.id, !c.active); onChanged() }, "Saved")}>
+            {c.active ? "Switch off" : "Switch on"}
+          </Button>
+          {c.uses === 0 && (
+            <Button type="button" variant="outline" disabled={act.busy} onClick={() => void act.run(async () => { await deleteCode(c.id); onChanged() }, "Deleted")}>
+              Delete
+            </Button>
+          )}
+        </div>
+        <Note note={act.note} />
+      </td>
+    </tr>
+  )
+}
+
+function CodesCard() {
+  const [text, setText] = useState("")
+  const [opts, setOpts] = useState({ batch: "", maxUses: "1", expires: "" })
+  const [result, setResult] = useState<CodeImportResult | null>(null)
+  const [gen, setGen] = useState({ count: "20", credits: "50" })
+  const [made, setMade] = useState<string[]>([])
+  const [search, setSearch] = useState("")
+  const [term, setTerm] = useState("")
+  const [status, setStatus] = useState("")
+  const [batch, setBatch] = useState("")
+  const imp = useAction()
+  const mk = useAction()
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(search.trim()), 300)
+    return () => clearTimeout(id)
+  }, [search])
+  const list = usePoll(() => getCodes({ search: term, status, batch }), 30_000, [term, status, batch])
+  const options = () => ({
+    batch: opts.batch.trim() || undefined,
+    maxUses: Math.max(1, Math.round(Number(opts.maxUses) || 1)),
+    expiresAt: dateOnly(opts.expires),
+  })
+
+  return (
+    <Card title="Redeem codes">
+      <p className="mb-3 text-xs text-muted-foreground">
+        Learners type a code in the app (Credits → Redeem a code) and get its credits once. Import codes you already have, or make new ones.
+      </p>
+      {list.data && (
+        <p className="mb-3 text-sm font-semibold">
+          {num(list.data.redeemed)} redeemed · {credits(list.data.creditsRedeemed)} credits given out
+        </p>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void imp.run(async () => {
+              const r = await importCodes(text, options())
+              setResult(r)
+              if (r.created > 0) {
+                setText("")
+                list.reload()
+              }
+              return `${r.created} code${r.created === 1 ? "" : "s"} saved (${credits(r.credits)} credits)`
+            })
+          }}
+        >
+          <h3 className="text-sm font-extrabold">Import a list</h3>
+          <textarea
+            className="h-32 w-full rounded-2xl border-2 bg-white p-3 font-mono text-xs outline-none focus-visible:border-[#0561e6]"
+            placeholder={"One per line: CODE,credits\nWELCOME-2026,50\nSCHOOL-ABCD,100,30   (the 3rd number is how many learners can use it)"}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <label className="block text-xs font-bold">
+            Or choose a .csv or .txt file
+            <input
+              type="file"
+              accept=".csv,.txt,text/csv,text/plain"
+              className="mt-1 block text-xs"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void f.text().then(setText)
+              }}
+            />
+          </label>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-xs font-bold">Batch name<input className={`${field} mt-1 block w-32`} value={opts.batch} onChange={(e) => setOpts({ ...opts, batch: e.target.value })} placeholder="optional" /></label>
+            <label className="text-xs font-bold">Uses per code<input className={`${field} mt-1 block w-24`} type="number" min={1} value={opts.maxUses} onChange={(e) => setOpts({ ...opts, maxUses: e.target.value })} /></label>
+            <label className="text-xs font-bold">Expires<input className={`${field} mt-1 block`} type="date" value={opts.expires} onChange={(e) => setOpts({ ...opts, expires: e.target.value })} /></label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={imp.busy || !text.trim()}>Import codes</Button>
+            <Note note={imp.note} />
+          </div>
+          {result && (result.problems.length > 0 || result.alreadyExisted.length > 0) && (
+            <div className="rounded-2xl bg-orange-50 p-3 text-xs text-orange-900">
+              {result.alreadyExisted.length > 0 && <p className="font-semibold">Already in the system, skipped: {result.alreadyExisted.slice(0, 8).join(", ")}{result.alreadyExisted.length > 8 ? ` and ${result.alreadyExisted.length - 8} more` : ""}</p>}
+              {result.problems.slice(0, 8).map((p) => (
+                <p key={p.line}>Line {p.line} ({p.text}): {p.reason}</p>
+              ))}
+              {result.problems.length > 8 && <p>…and {result.problems.length - 8} more lines skipped.</p>}
+            </div>
+          )}
+        </form>
+
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void mk.run(async () => {
+              const r = await generateCodes(Number(gen.count), Number(gen.credits), options())
+              setMade(r.codes)
+              list.reload()
+              return `${r.created} codes made`
+            })
+          }}
+        >
+          <h3 className="text-sm font-extrabold">Or make new codes</h3>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-xs font-bold">How many<input className={`${field} mt-1 block w-24`} type="number" min={1} max={2000} value={gen.count} onChange={(e) => setGen({ ...gen, count: e.target.value })} required /></label>
+            <label className="text-xs font-bold">Credits each<input className={`${field} mt-1 block w-28`} type="number" min={0.01} step="any" value={gen.credits} onChange={(e) => setGen({ ...gen, credits: e.target.value })} required /></label>
+          </div>
+          <p className="text-xs text-muted-foreground">Uses the batch name, uses per code and expiry from the left.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="outline" disabled={mk.busy}>Make codes</Button>
+            <Note note={mk.note} />
+          </div>
+          {made.length > 0 && (
+            <div className="space-y-2">
+              <textarea readOnly className="h-24 w-full rounded-2xl border-2 bg-white p-3 font-mono text-xs" value={made.join("\n")} />
+              <Button type="button" variant="outline" onClick={() => download("tutoria-codes.csv", `code,credits\n${made.map((c) => `${c},${gen.credits}`).join("\n")}\n`)}>
+                Download CSV
+              </Button>
+            </div>
+          )}
+        </form>
+      </div>
+
+      <div className="mt-6 border-t pt-4">
+        <div className="mb-3 flex flex-wrap gap-2">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a code" className={`${field} w-48`} />
+          <select className={field} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All</option>
+            <option value="inactive">Switched off</option>
+            <option value="expired">Expired</option>
+          </select>
+          <select className={field} value={batch} onChange={(e) => setBatch(e.target.value)}>
+            <option value="">Any batch</option>
+            {(list.data?.batches ?? []).map((b) => (b ? <option key={b} value={b}>{b}</option> : null))}
+          </select>
+        </div>
+        {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}
+        {!list.data ? (
+          <Empty>Loading…</Empty>
+        ) : list.data.codes.length === 0 ? (
+          <Empty>No codes yet.</Empty>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-1 font-bold">Code</th>
+                  <th className="py-1 text-right font-bold">Credits</th>
+                  <th className="py-1 text-right font-bold">Used</th>
+                  <th className="py-1 font-bold">Batch</th>
+                  <th className="py-1 font-bold">Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {list.data.codes.map((c) => (
+                  <CodeRowView key={c.id + c.active + c.uses} c={c} onChanged={list.reload} />
+                ))}
+              </tbody>
+            </table>
+            {list.data.total > list.data.codes.length && (
+              <p className="mt-2 text-xs text-muted-foreground">Showing the newest {list.data.codes.length} of {num(list.data.total)}. Search to find others.</p>
+            )}
+          </div>
+        )}
+      </div>
     </Card>
   )
 }

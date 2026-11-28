@@ -478,6 +478,18 @@ class ApiClient {
     return Checkout.fromJson(await _decode(res));
   }
 
+  /// Turns a redeem code into credits. Throws an [ApiException] saying why when it can't.
+  Future<RedeemResult> redeemCode(String code) async {
+    final res = await _authed(
+      (t) => _client.post(
+        _uri('/billing/redeem'),
+        headers: _json(t),
+        body: jsonEncode({'code': code}),
+      ),
+    );
+    return RedeemResult.fromJson(await _decode(res));
+  }
+
   /// Where a purchase stands. The server confirms with the payment provider before saying PAID.
   Future<PaymentState> payment(String paymentId) async {
     final res = await _authed(
