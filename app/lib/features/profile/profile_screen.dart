@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/credits.dart';
 import '../../core/photos.dart';
 import '../../core/design/design.dart';
 import '../../core/models.dart';
 import '../auth/auth_state.dart';
+import '../credits/credits_screen.dart';
 import '../onboarding/learner_details_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -58,6 +60,7 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
+            _CreditsCard(owner: me.id),
             const SizedBox(height: TSpace.xl),
             Text(
               me.isParent ? 'Your children' : 'My learning',
@@ -169,3 +172,60 @@ String schoolTypeText(String code) => switch (code) {
   'PUBLIC' => 'Public school',
   _ => code,
 };
+
+/// The account's credit balance, shown once the server is charging credits.
+class _CreditsCard extends StatefulWidget {
+  const _CreditsCard({required this.owner});
+
+  final String owner;
+
+  @override
+  State<_CreditsCard> createState() => _CreditsCardState();
+}
+
+class _CreditsCardState extends State<_CreditsCard> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CreditsStore>().refresh(widget.owner);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = context.watch<CreditsStore>().summary;
+    if (summary == null || !summary.enforced) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: TSpace.md),
+      child: TCard(
+        onTap: () =>
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const CreditsScreen())),
+        child: Row(
+          children: [
+            const IconBadge(
+              icon: Icons.bolt_rounded,
+              color: TColors.yellowDeep,
+              size: 44,
+            ),
+            const SizedBox(width: TSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Credits', style: TText.subheading),
+                  Text(
+                    '${formatCredits(summary.balance)} left · tap to top up',
+                    style: TText.small,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: TColors.ink),
+          ],
+        ),
+      ),
+    );
+  }
+}

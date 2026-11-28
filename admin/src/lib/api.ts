@@ -259,3 +259,114 @@ export const getLearner = (id: string) => request<LearnerDetail>(`/admin/student
 export const getLimits = () => request<Limits>("/admin/settings")
 export const saveLimits = (limits: Limits) =>
   request<Limits>("/admin/settings", { method: "PUT", body: limits })
+
+// --- Billing: credits, model prices, packs, payments
+
+export interface BillingSettings {
+  creditsPerUsd: number
+  usdToGhs: number
+  signupBonusCredits: number
+  /** 1 = requests are charged and blocked at zero; 0 = usage is only measured */
+  creditsEnforced: number
+}
+
+export interface AiModel {
+  id: string
+  provider: string
+  model: string
+  label: string
+  kind: "CHAT" | "TRANSCRIBE" | "SPEECH"
+  inputPerM: number
+  outputPerM: number
+  cachedPerM: number
+  active: boolean
+  needsReview: boolean
+  updatedAt: string
+}
+
+export interface CreditPack {
+  id: string
+  name: string
+  usd: number
+  bonusPercent: number
+  active: boolean
+  sortOrder: number
+}
+
+export interface Billing {
+  settings: BillingSettings
+  payments: {
+    mode: "test" | "live"
+    configured: boolean
+    returnUrl: string
+    paidCount30: number
+    paidUsd30: number
+    paidGhs30: number
+    creditsSold30: number
+    open: number
+  }
+  usage30: {
+    costUsd: number
+    credits: number
+    inputTokens: number
+    outputTokens: number
+    cachedTokens: number
+  }
+  models: AiModel[]
+  packs: CreditPack[]
+}
+
+export interface PaymentRow {
+  id: string
+  transactionId: string
+  status: "PENDING" | "PAID" | "FAILED"
+  packName: string
+  usd: number
+  credits: number
+  amountGhs: number
+  usdToGhs: number
+  reason: string | null
+  user: { fullName: string; email: string }
+  createdAt: string
+  paidAt: string | null
+}
+
+export interface AccountRow {
+  id: string
+  fullName: string
+  email: string
+  role: string
+  balance: number
+  requests30: number
+  inputTokens30: number
+  outputTokens30: number
+  cachedTokens30: number
+  credits30: number
+  costUsd30: number
+}
+
+export const getBilling = () => request<Billing>("/admin/billing")
+export const saveBillingSettings = (s: Partial<BillingSettings>) =>
+  request<BillingSettings>("/admin/billing/settings", { method: "PUT", body: s })
+export const createModel = (m: Partial<AiModel>) =>
+  request<AiModel>("/admin/billing/models", { method: "POST", body: m })
+export const updateModel = (id: string, m: Partial<AiModel>) =>
+  request<AiModel>(`/admin/billing/models/${id}`, { method: "PUT", body: m })
+export const confirmModel = (id: string) =>
+  request<AiModel>(`/admin/billing/models/${id}/confirm`, { method: "POST" })
+export const createPack = (p: Partial<CreditPack>) =>
+  request<CreditPack>("/admin/billing/packs", { method: "POST", body: p })
+export const updatePack = (id: string, p: Partial<CreditPack>) =>
+  request<CreditPack>(`/admin/billing/packs/${id}`, { method: "PUT", body: p })
+export const deletePack = (id: string) =>
+  request<{ ok: boolean }>(`/admin/billing/packs/${id}`, { method: "DELETE" })
+export const getPayments = () => request<PaymentRow[]>("/admin/billing/payments?take=30")
+export const getAccounts = (search: string) =>
+  request<AccountRow[]>(`/admin/billing/accounts?take=30${search ? `&search=${encodeURIComponent(search)}` : ""}`)
+export const adjustCredits = (id: string, credits: number, note: string) =>
+  request<{ balance: number }>(`/admin/billing/accounts/${id}/credits`, { method: "POST", body: { credits, note } })
+export const grantNewcomers = (credits: number, note: string) =>
+  request<{ granted: number; credits: number }>("/admin/billing/grant-newcomers", {
+    method: "POST",
+    body: { credits, note },
+  })

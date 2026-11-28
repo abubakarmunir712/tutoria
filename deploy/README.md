@@ -27,6 +27,8 @@ Fill in `.env` with:
 - `JWT_SECRET` — generate one: `openssl rand -hex 48`
 - `QDRANT_API_URL`, `QDRANT_API_SECRET` — your Qdrant Cloud cluster
 - `LLM_PROVIDER` — `openai` or `gemini`, and the matching key: `OPENAI_API_KEY` (or `OPEN_API_KEY`) / `GEMINI_API_KEY`
+- `PUBLIC_BASE_URL` — `https://<your domain>`; theTeller sends customers back to it after paying
+- `THETELLER_MERCHANT_ID`, `THETELLER_API_USER`, `THETELLER_API_KEY`, `THETELLER_MODE` — leave empty until you have keys (buying credits stays off); see *Credits and payments* below
 
 ## 3. Deploy
 
@@ -54,3 +56,17 @@ sudo ./deploy/02-deploy.sh   # DOMAIN/EMAIL only needed again if unset in your s
 | everything else | The API the mobile app uses, unchanged |
 
 The legal pages contain highlighted `[Insert ...]` placeholders (legal entity name, privacy email, address, phone). Fill them in `site/privacy/index.html` and `site/terms/index.html` and redeploy. The drafts also say they need review by a Ghana-qualified lawyer before publication.
+
+## Credits and payments
+
+Every AI request is measured in tokens (input, output and cached, as the AI provider reports them), priced from the model's price, and turned into credits (`credits = USD cost x credits per USD`). Money amounts stay in USD; the credits rate, the cedi rate and the model prices are all edited in the admin dashboard under **Credits and billing**.
+
+**Going live, in this order:**
+
+1. Deploy (`git pull`, `sudo ./deploy/02-deploy.sh`). The migration adds the billing tables and starting model prices. Nothing is charged yet: usage is only measured.
+2. In the dashboard, open *Credits and billing*. Check each model price marked **check price** and click *Price is right* (or correct it). Set *Cedis per US dollar* to the current rate.
+3. Put the theTeller keys in `.env` (`THETELLER_MODE="test"` first) and run `sudo ./deploy/02-deploy.sh` again. Buy a pack from the app and pay with a theTeller test card or mobile money number. The payment shows under *Recent payments* and the credits arrive in the account.
+4. When you are happy: give existing accounts launch credits (*Give credits to existing accounts*), then tick **Charge credits** and save. From then on requests are deducted and stopped at zero.
+5. When theTeller switches your account live, change `THETELLER_MODE` to `live` and use the live keys.
+
+Credits are only added after the server asks theTeller whether the payment really went through; the redirect back to `/billing/return` is never trusted on its own.

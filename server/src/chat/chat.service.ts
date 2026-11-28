@@ -9,6 +9,7 @@ import {
   RecordedProgress,
   ProgressService,
 } from '../progress/progress.service';
+import { AiUsageEntry, parseAiUsage } from '../billing/pricing';
 import { UsageService } from '../usage/usage.service';
 import { ConversationsService } from './conversations.service';
 import { AskDto } from './dto/ask.dto';
@@ -24,9 +25,16 @@ export interface AskResponse {
   }>;
 }
 
+/** What a request cost the account, and what is left. `balance` only moves when credits are on. */
+export interface CreditsInfo {
+  used: number;
+  balance: number | null;
+}
+
 /** An answer, plus what it earned the learner when the app said who was asking. */
 export type TrackedAskResponse = AskResponse & {
   progress?: RecordedProgress;
+  credits?: CreditsInfo;
   /** The saved conversation this exchange belongs to (when the app said who was asking). */
   conversationId?: string;
 };
@@ -55,8 +63,9 @@ export class ChatService {
   }
 
   /**
-   * Run one AI call with the bookkeeping around it: the learner must be the caller's own, the
-   * daily limits must allow it, and the call is logged with its estimated cost either way.
+   * Run one AI call with the bookkeeping around it: the learner must be the caller's own, credits
+   * and the daily limits must allow it, and the call is logged, priced and charged either way.
+   * `run` returns the AI service's usage report alongside its result.
    */
   private async tracked<T>(
     userId: string,
@@ -65,23 +74,32 @@ export class ChatService {
     subject: string | undefined,
     inputChars: number,
     outputChars: (result: T) => number,
-    run: () => Promise<T>,
-  ): Promise<{ result: T; studentId: string | null }> {
+    run: () => Promise<{ result: T; usage: AiUsageEntry[] }>,
+  ): Promise<{
+    result: T;
+    studentId: string | null;
+    credits: CreditsInfo;
+  }> {
     const owned = studentId
       ? await this.progress.requireOwned(userId, studentId)
       : null;
-    await this.usage.checkAllowed(owned, kind);
+    await this.usage.checkAllowed({ userId, studentId: owned }, kind);
     const started = Date.now();
-    const entry = { studentId: owned, kind, subject, inputChars };
+    const entry = { userId, studentId: owned, kind, subject, inputChars };
     try {
-      const result = await run();
-      await this.usage.log({
+      const { result, usage } = await run();
+      const spent = await this.usage.log({
         ...entry,
         outputChars: outputChars(result),
+        usage,
         ok: true,
         durationMs: Date.now() - started,
       });
-      return { result, studentId: owned };
+      return {
+        result,
+        studentId: owned,
+        credits: { used: spent.credits, balance: spent.balance },
+      };
     } catch (e) {
       await this.usage.log({
         ...entry,
@@ -101,7 +119,7 @@ export class ChatService {
         : []);
     const inputChars =
       dto.question.length + history.reduce((n, t) => n + t.content.length, 0);
-    const { result, studentId } = await this.tracked(
+    const { result, studentId, credits } = await this.tracked(
       userId,
       dto.studentId,
       'ASK',
@@ -110,7 +128,7 @@ export class ChatService {
       (r) => r.answer.length,
       () => this.askAi(dto, history),
     );
-    if (!studentId) return result;
+    if (!studentId) return { ...result, credits };
     const conversationId = await this.save(studentId, {
       conversationId: dto.conversationId,
       subject: dto.subject ?? 'General',
@@ -121,6 +139,7 @@ export class ChatService {
     });
     return {
       ...result,
+      credits,
       conversationId,
       progress: await this.progress.record(studentId, {
         kind: dto.via === 'voice' ? 'VOICE' : 'QUESTION',
@@ -168,7 +187,7 @@ export class ChatService {
   private async askAi(
     dto: AskDto,
     history: Array<{ role: string; content: string }>,
-  ): Promise<AskResponse> {
+  ) {
     const res = await fetch(`${this.baseUrl}/ask`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -197,7 +216,7 @@ export class ChatService {
       );
       if (turns.length) history = JSON.stringify(turns);
     }
-    const { result, studentId } = await this.tracked(
+    const { result, studentId, credits } = await this.tracked(
       userId,
       dto.studentId,
       'ASK_IMAGE',
@@ -206,7 +225,7 @@ export class ChatService {
       (r) => r.answer.length,
       () => this.askImageAi(dto, file, history),
     );
-    if (!studentId) return result;
+    if (!studentId) return { ...result, credits };
     const conversationId = await this.save(studentId, {
       conversationId: dto.conversationId,
       subject: dto.subject ?? 'General',
@@ -218,6 +237,7 @@ export class ChatService {
     });
     return {
       ...result,
+      credits,
       conversationId,
       progress: await this.progress.record(studentId, {
         kind: 'PHOTO',
@@ -231,7 +251,7 @@ export class ChatService {
     dto: AskImageDto,
     file: Express.Multer.File,
     history?: string,
-  ): Promise<AskResponse> {
+  ) {
     const form = new FormData();
     form.append(
       'image',
@@ -267,9 +287,7 @@ export class ChatService {
     return result;
   }
 
-  private async transcribeAi(
-    file: Express.Multer.File,
-  ): Promise<{ text: string }> {
+  private async transcribeAi(file: Express.Multer.File) {
     const form = new FormData();
     form.append(
       'audio',
@@ -281,7 +299,11 @@ export class ChatService {
       body: form,
     });
     if (!res.ok) await this.fail(res);
-    return res.json() as Promise<{ text: string }>;
+    const body = (await res.json()) as { text: string; usage?: unknown };
+    return {
+      result: { text: body.text },
+      usage: parseAiUsage(body.usage),
+    };
   }
 
   async speak(
@@ -301,18 +323,25 @@ export class ChatService {
     return result;
   }
 
-  private async speakAi(
-    text: string,
-  ): Promise<{ audio: Buffer; mimeType: string }> {
+  private async speakAi(text: string) {
     const res = await fetch(`${this.baseUrl}/speak`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
     if (!res.ok) await this.fail(res);
+    let usage: AiUsageEntry[] = [];
+    try {
+      usage = parseAiUsage(JSON.parse(res.headers.get('x-usage') ?? '[]'));
+    } catch {
+      // no usage header: the call is estimated from the text length
+    }
     return {
-      audio: Buffer.from(await res.arrayBuffer()),
-      mimeType: res.headers.get('content-type') ?? 'audio/wav',
+      result: {
+        audio: Buffer.from(await res.arrayBuffer()),
+        mimeType: res.headers.get('content-type') ?? 'audio/wav',
+      },
+      usage,
     };
   }
 
@@ -329,9 +358,13 @@ export class ChatService {
     return res.json() as Promise<TopicsResponse>;
   }
 
-  private async handle(res: Response): Promise<AskResponse> {
+  /** An AI answer without its usage report, which goes to billing rather than to the app. */
+  private async handle(res: Response) {
     if (!res.ok) await this.fail(res);
-    return res.json() as Promise<AskResponse>;
+    const { usage, ...answer } = (await res.json()) as AskResponse & {
+      usage?: unknown;
+    };
+    return { result: answer, usage: parseAiUsage(usage) };
   }
 
   private async fail(res: Response): Promise<never> {

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'conversations.dart';
+import 'credits.dart';
 import 'leaderboard.dart';
 import 'models.dart';
 import 'progress.dart';
@@ -39,6 +40,7 @@ class ChatResponse {
     required this.citations,
     this.award,
     this.conversationId,
+    this.balance,
   });
 
   factory ChatResponse.fromJson(Map<String, dynamic> json) => ChatResponse(
@@ -50,6 +52,10 @@ class ChatResponse {
         ? Award.fromJson(json['progress'] as Map<String, dynamic>)
         : null,
     conversationId: json['conversationId'] as String?,
+    balance: json['credits'] is Map<String, dynamic>
+        ? ((json['credits'] as Map<String, dynamic>)['balance'] as num?)
+              ?.toDouble()
+        : null,
   );
 
   final String answer;
@@ -58,14 +64,22 @@ class ChatResponse {
   /// What the question earned the learner, when the server was told who asked.
   final Award? award;
 
+  /// Credits left after this answer, when the server is charging credits.
+  final double? balance;
+
   /// The saved conversation this exchange went into, when the server was told who asked.
   final String? conversationId;
 }
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message);
+  ApiException(this.statusCode, this.message, {this.code});
   final int statusCode;
   final String message;
+
+  /// A machine-readable reason the server gave, such as OUT_OF_CREDITS.
+  final String? code;
+
+  bool get outOfCredits => code == 'OUT_OF_CREDITS';
 
   @override
   String toString() => 'ApiException($statusCode): $message';
@@ -91,6 +105,7 @@ class ApiClient {
         res.statusCode,
         (message is List ? message.join(', ') : message)?.toString() ??
             'Request failed',
+        code: decoded is Map ? decoded['code']?.toString() : null,
       );
     }
     return decoded;
@@ -433,6 +448,43 @@ class ApiClient {
       ),
     );
     return AssignmentOutcome.fromJson(await _decode(res));
+  }
+
+  // --- Credits and payments
+
+  Future<CreditSummary> creditSummary() async {
+    final res = await _authed(
+      (t) => _client.get(_uri('/billing/credits'), headers: _json(t)),
+    );
+    return CreditSummary.fromJson(await _decode(res));
+  }
+
+  Future<PackList> creditPacks() async {
+    final res = await _authed(
+      (t) => _client.get(_uri('/billing/packs'), headers: _json(t)),
+    );
+    return PackList.fromJson(await _decode(res));
+  }
+
+  /// Starts buying [packId]; open the returned link to pay, then watch [payment].
+  Future<Checkout> startCheckout(String packId) async {
+    final res = await _authed(
+      (t) => _client.post(
+        _uri('/billing/checkout'),
+        headers: _json(t),
+        body: jsonEncode({'packId': packId}),
+      ),
+    );
+    return Checkout.fromJson(await _decode(res));
+  }
+
+  /// Where a purchase stands. The server confirms with the payment provider before saying PAID.
+  Future<PaymentState> payment(String paymentId) async {
+    final res = await _authed(
+      (t) =>
+          _client.get(_uri('/billing/payments/$paymentId'), headers: _json(t)),
+    );
+    return PaymentState.fromJson(await _decode(res));
   }
 
   // --- Curriculum and tutoring

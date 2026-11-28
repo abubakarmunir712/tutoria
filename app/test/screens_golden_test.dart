@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tutoria/core/activity.dart';
+import 'package:tutoria/core/credits.dart';
 import 'package:tutoria/core/models.dart';
 import 'package:tutoria/core/progress.dart';
 import 'package:tutoria/features/auth/auth_state.dart';
 import 'package:tutoria/features/auth/login_screen.dart';
 import 'package:tutoria/features/auth/signup_screen.dart';
 import 'package:tutoria/features/chat/chat_screen.dart';
+import 'package:tutoria/features/credits/credits_screen.dart';
 import 'package:tutoria/features/home/main_shell.dart';
 import 'package:tutoria/features/home/parent_home_screen.dart';
 import 'package:tutoria/features/home/ask_screen.dart';
@@ -195,6 +197,40 @@ void main() {
       t.view.physicalSize = const Size(1170, 3400);
       await t.pump(const Duration(milliseconds: 300));
       await golden(t, 'rewards');
+    });
+    testWidgets('credits', (t) async {
+      final api = FakeApi(me: parentMe)
+        ..credits = CreditSummary(
+          balance: 86.4,
+          enforced: true,
+          usage: const UsageTotals(
+            requests: 42,
+            inputTokens: 91000,
+            outputTokens: 12500,
+            cachedTokens: 40000,
+            credits: 13.6,
+          ),
+          history: [
+            CreditEntry(
+              type: 'USAGE',
+              kind: 'ASK',
+              credits: -0.4,
+              createdAt: DateTime.now(),
+            ),
+            CreditEntry(
+              type: 'PURCHASE',
+              note: 'Popular pack',
+              credits: 550,
+              createdAt: DateTime.now(),
+            ),
+          ],
+        );
+      await pumpApp(t, const CreditsScreen(), api: api);
+      t.view.physicalSize = const Size(1170, 3400);
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(milliseconds: 300));
+      }
+      await golden(t, 'credits');
     });
     testWidgets('progress tab, with the saved score', (t) async {
       final api = FakeApi(me: studentMe)..progress['l-ama'] = amaProgress();

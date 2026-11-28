@@ -36,35 +36,40 @@ enum SchoolType {
 
 // A login. A parent signs up and adds their children; a student signs up for themselves.
 model User {
-  id           String   @id @default(uuid())
-  fullName     String
-  email        String   @unique
-  phone        String   @unique
-  passwordHash String
-  role         UserRole
+  id            String   @id @default(uuid())
+  fullName      String
+  email         String   @unique
+  phone         String   @unique
+  passwordHash  String
+  role          UserRole
   // Staff who can open the admin dashboard. Set by `npm run admin:create`, never by signup.
-  isAdmin      Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isAdmin       Boolean  @default(false)
+  // Credits left to spend on AI. Every change goes through CreditLedger (see billing/credits.service.ts).
+  creditBalance Decimal  @default(0) @db.Decimal(18, 6)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   students      Student[]
   refreshTokens RefreshToken[]
+  creditEntries CreditLedger[]
+  payments      Payment[]
+  usageLogs     UsageLog[]
 }
 
 // A learner profile: one of a parent's children, or a student's own profile.
 model Student {
-  id             String      @id @default(uuid())
-  userId         String
-  name           String
-  grade          Grade?
-  schoolType     SchoolType?
+  id                  String      @id @default(uuid())
+  userId              String
+  name                String
+  grade               Grade?
+  schoolType          SchoolType?
   // The profile picture lives on disk (UPLOADS_DIR/students/<id>); these only say it exists.
-  photoMime      String?
-  photoUpdatedAt DateTime?
+  photoMime           String?
+  photoUpdatedAt      DateTime?
   // Left off the class leaderboard (the learner or their parent chose this).
-  hideFromLeaderboard Boolean @default(false)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  hideFromLeaderboard Boolean     @default(false)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   enrollments   Enrollment[]
@@ -185,25 +190,140 @@ model StudentBadge {
 // One call to the AI service: what it was, how big, and what it probably cost. The admin
 // dashboard's cost and usage figures come from here.
 model UsageLog {
-  id          String    @id @default(uuid())
-  studentId   String?
-  kind        UsageKind
-  subject     String?
-  inputChars  Int       @default(0)
-  outputChars Int       @default(0)
-  // An estimate from sizes and configured prices; the AI service does not report real usage.
-  costUsd     Float     @default(0)
-  ok          Boolean   @default(true)
-  durationMs  Int       @default(0)
-  createdAt   DateTime  @default(now())
+  id           String    @id @default(uuid())
+  // Who is billed: the account that made the request. studentId says which child it was for.
+  userId       String?
+  studentId    String?
+  kind         UsageKind
+  subject      String?
+  inputChars   Int       @default(0)
+  outputChars  Int       @default(0)
+  // Tokens as the AI provider reported them. inputTokens includes cachedTokens (the part billed at
+  // the cheaper cached price); outputTokens includes reasoning tokens. Summed over every model call
+  // behind the request; `breakdown` has each call with the price used.
+  model        String?
+  inputTokens  Int       @default(0)
+  outputTokens Int       @default(0)
+  cachedTokens Int       @default(0)
+  // True when a provider did not report usage and the figures are estimated from sizes.
+  estimated    Boolean   @default(false)
+  breakdown    Json?
+  // What the request cost us, priced from AiModel at the time, and the credits it was worth then.
+  costUsd      Float     @default(0)
+  credits      Float     @default(0)
+  ok           Boolean   @default(true)
+  durationMs   Int       @default(0)
+  createdAt    DateTime  @default(now())
 
-  student Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  user    User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  student Student?      @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  ledger  CreditLedger?
 
   @@index([createdAt])
   @@index([studentId, createdAt])
+  @@index([userId, createdAt])
 }
 
-// Admin-editable knobs (rate limits), stored as text.
+enum AiModelKind {
+  CHAT
+  TRANSCRIBE
+  SPEECH
+}
+
+// What each AI model costs. Prices are USD per million tokens and are what a request is billed
+// with: change one here and the next request uses it. History keeps the price it was billed at.
+model AiModel {
+  id          String      @id @default(uuid())
+  provider    String
+  // The id we configure and the AI service reports (OPENAI_MODEL, GEMINI_MODEL, ...).
+  model       String      @unique
+  label       String
+  kind        AiModelKind @default(CHAT)
+  inputPerM   Float       @default(0)
+  outputPerM  Float       @default(0)
+  // Price of input served from the provider's prompt cache (a share of inputPerM).
+  cachedPerM  Float       @default(0)
+  active      Boolean     @default(true)
+  // Added from usage with a default price, or seeded as a guess: an admin should confirm it.
+  needsReview Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+enum CreditEntryType {
+  SIGNUP_BONUS
+  PURCHASE
+  USAGE
+  ADJUSTMENT
+  REFUND
+}
+
+// Every change to a user's creditBalance. `credits` is signed; balanceAfter is the balance once applied.
+model CreditLedger {
+  id           String          @id @default(uuid())
+  userId       String
+  type         CreditEntryType
+  credits      Decimal         @db.Decimal(18, 6)
+  balanceAfter Decimal         @db.Decimal(18, 6)
+  usageLogId   String?         @unique
+  paymentId    String?         @unique
+  note         String?
+  createdAt    DateTime        @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usageLog UsageLog? @relation(fields: [usageLogId], references: [id], onDelete: SetNull)
+  payment  Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+// A bundle of credits for sale. The price is in USD; credits = usd x credits-per-USD, plus the bonus.
+model CreditPack {
+  id           String   @id @default(uuid())
+  name         String
+  usd          Float
+  bonusPercent Int      @default(0)
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+// One attempt to buy credits through theTeller. The terms (credits, GHS amount, rate) are fixed when
+// the checkout starts, so a later price or rate change can't alter what this payment buys.
+model Payment {
+  id             String        @id @default(uuid())
+  userId         String
+  packName       String
+  usd            Float
+  credits        Decimal       @db.Decimal(18, 6)
+  // What theTeller charges, in pesewas (GHS minor units), and the USD rate that produced it.
+  amountMinor    Int
+  currency       String        @default("GHS")
+  usdToGhs       Float
+  // theTeller's 12-digit transaction id, unique per attempt.
+  transactionId  String        @unique
+  status         PaymentStatus @default(PENDING)
+  checkoutUrl    String?
+  providerCode   String?
+  providerReason String?
+  createdAt      DateTime      @default(now())
+  paidAt         DateTime?
+
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledger CreditLedger?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+// Admin-editable knobs// Admin-editable knobs (rate limits), stored as text.
 model Setting {
   key       String   @id
   value     String

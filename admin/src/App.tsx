@@ -1,7 +1,8 @@
-import { BookOpenCheck, ChartColumn, Gauge, GraduationCap, House, LogOut } from "lucide-react"
+import { BookOpenCheck, ChartColumn, Gauge, GraduationCap, House, LogOut, Wallet } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { getOverview, hasSession, setSignedOutHandler, signOut } from "@/lib/api"
+import { BillingPage } from "@/pages/BillingPage"
 import { LearningPage } from "@/pages/LearningPage"
 import { LearnersPage } from "@/pages/LearnersPage"
 import { LimitsPage } from "@/pages/LimitsPage"
@@ -15,6 +16,7 @@ const TABS = [
   { id: "learning", label: "Learning", icon: BookOpenCheck, title: "Learning" },
   { id: "learners", label: "Learners", icon: GraduationCap, title: "Learners" },
   { id: "limits", label: "Rate limits", icon: Gauge, title: "Rate limits" },
+  { id: "billing", label: "Credits and billing", icon: Wallet, title: "Credits and billing" },
 ] as const
 type Tab = (typeof TABS)[number]["id"]
 
@@ -94,6 +96,7 @@ export function App() {
           {tab === "learning" && <LearningPage />}
           {tab === "learners" && <LearnersPage />}
           {tab === "limits" && <LimitsPage />}
+          {tab === "billing" && <BillingPage />}
         </main>
       </div>
     </div>

@@ -1,12 +1,14 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
+import { CreditsService } from '../billing/credits.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
@@ -17,9 +19,12 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly credits: CreditsService,
   ) {}
 
   async signup(dto: SignupDto) {
@@ -47,6 +52,11 @@ export class AuthService {
           students: { create: { name: dto.fullName } },
         }),
       },
+    });
+
+    // Welcome credits. A failure here must not stop someone signing up.
+    await this.credits.signupBonus(user.id).catch((e) => {
+      this.logger.warn(`Could not grant welcome credits: ${String(e)}`);
     });
 
     return this.issueTokens(user.id);

@@ -10,12 +10,14 @@ import 'package:provider/provider.dart';
 import '../../core/activity.dart';
 import '../../core/api_client.dart';
 import '../../core/conversations.dart';
+import '../../core/credits.dart';
 import '../../core/design/design.dart';
 import '../../core/grade_labels.dart';
 import '../../core/photos.dart';
 import '../../core/progress.dart';
 import '../../core/voice.dart';
 import '../auth/auth_state.dart';
+import '../credits/out_of_credits.dart';
 import '../progress/reward_toast.dart';
 import 'conversations_screen.dart';
 
@@ -255,6 +257,16 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  /// A refused or failed request. Running out of credits gets a way to top up, not just an error.
+  void _apiError(ApiException e) {
+    if (e.outOfCredits) {
+      _addAiMessage(e.message);
+      if (mounted) showOutOfCredits(context);
+      return;
+    }
+    _addAiMessage('Error: ${e.message}');
+  }
+
   void _addAiMessage(String text, [List<ChatCitation> citations = const []]) {
     if (!mounted) return;
     setState(() => _messages.add(_ChatMessage.ai(text, citations)));
@@ -287,11 +299,12 @@ class _ChatScreenState extends State<ChatScreen> {
       _conversationId = response.conversationId ?? _conversationId;
       _addAiMessage(response.answer, response.citations);
       _celebrate(response.award);
+      if (mounted) context.read<CreditsStore>().applyBalance(response.balance);
       if (spoken) {
         unawaited(_speak(_messages.length - 1));
       }
     } on ApiException catch (e) {
-      _addAiMessage('Error: ${e.message}');
+      _apiError(e);
     } catch (_) {
       _addAiMessage(
         "I couldn't reach the tutor. Check your internet connection and try again.",
@@ -337,7 +350,7 @@ class _ChatScreenState extends State<ChatScreen> {
         text = await _api.transcribeAudio(file, learnerId: widget.learnerId);
       }
     } on ApiException catch (e) {
-      _addAiMessage('Error: ${e.message}');
+      _apiError(e);
     } catch (_) {
       _addAiMessage(
         "I couldn't send your voice. Check your internet connection and try again.",
@@ -483,8 +496,9 @@ class _ChatScreenState extends State<ChatScreen> {
       _conversationId = response.conversationId ?? _conversationId;
       _addAiMessage(response.answer, response.citations);
       _celebrate(response.award);
+      if (mounted) context.read<CreditsStore>().applyBalance(response.balance);
     } on ApiException catch (e) {
-      _addAiMessage('Error: ${e.message}');
+      _apiError(e);
     } catch (_) {
       _addAiMessage(
         "I couldn't send that photo. Check your internet connection and try again.",

@@ -26,6 +26,14 @@ services:
       ADMIN_ORIGINS: ${ADMIN_ORIGINS:-}
       PRICE_INPUT_PER_M_TOKENS: ${PRICE_INPUT_PER_M_TOKENS:-}
       PRICE_OUTPUT_PER_M_TOKENS: ${PRICE_OUTPUT_PER_M_TOKENS:-}
+      PRICE_CACHED_PER_M_TOKENS: ${PRICE_CACHED_PER_M_TOKENS:-}
+      # Buying credits through theTeller. Leave the keys empty and buying stays switched off.
+      THETELLER_MERCHANT_ID: ${THETELLER_MERCHANT_ID:-}
+      THETELLER_API_USER: ${THETELLER_API_USER:-}
+      THETELLER_API_KEY: ${THETELLER_API_KEY:-}
+      THETELLER_MODE: ${THETELLER_MODE:-test}
+      # The public address of this server: theTeller sends customers back to ${PUBLIC_BASE_URL}/billing/return.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     volumes:
       - uploads:/app/uploads
     depends_on:

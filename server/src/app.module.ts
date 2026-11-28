@@ -9,6 +9,7 @@ import { ChatModule } from './chat/chat.module';
 import { AdminModule } from './admin/admin.module';
 import { TrackingModule } from './tracking/tracking.module';
 import { QuizModule } from './quiz/quiz.module';
+import { BillingModule } from './billing/billing.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { QuizModule } from './quiz/quiz.module';
     TrackingModule,
     ChatModule,
     QuizModule,
+    BillingModule,
     AdminModule,
   ],
   controllers: [AppController],

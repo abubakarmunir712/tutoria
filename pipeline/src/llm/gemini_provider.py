@@ -6,6 +6,8 @@ from google.genai import types
 
 from pydantic import BaseModel
 
+from usage import UsageEntry, estimate_tokens, from_gemini, record
+
 from .base import LlmProvider, Transcription
 from .prompts import SYSTEM_PROMPT, TRANSCRIBE_AUDIO_PROMPT, TRANSCRIBE_PROMPT, format_context
 
@@ -51,6 +53,7 @@ class GeminiProvider(LlmProvider):
             contents=contents,
             config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
         )
+        self._record(self._model, "chat", response)
         return response.text
 
     def transcribe_image(self, image_bytes: bytes, mime_type: str) -> Transcription:
@@ -63,6 +66,7 @@ class GeminiProvider(LlmProvider):
                 response_schema=_TranscriptionSchema,
             ),
         )
+        self._record(self._model, "chat", response)
         try:
             data = json.loads(response.text)
             return Transcription(
@@ -80,6 +84,7 @@ class GeminiProvider(LlmProvider):
             contents=[types.Part.from_bytes(data=audio_bytes, mime_type=mime_type), TRANSCRIBE_AUDIO_PROMPT],
             config=types.GenerateContentConfig(temperature=0),
         )
+        self._record(self._model, "transcribe", response)
         return (response.text or "").strip()
 
     def synthesize_speech(self, text: str) -> tuple[bytes, str]:
@@ -97,6 +102,7 @@ class GeminiProvider(LlmProvider):
                 ),
             ),
         )
+        self._record(self._tts_model, "speech", response, fallback_input=text)
         part = response.candidates[0].content.parts[0].inline_data
         return part.data, part.mime_type or "audio/wav"
 
@@ -110,4 +116,13 @@ class GeminiProvider(LlmProvider):
                 response_mime_type="application/json",
             ),
         )
+        self._record(self._model, "chat", response)
         return response.text or ""
+
+    @staticmethod
+    def _record(model: str, kind: str, response, fallback_input: str = "") -> None:
+        entry = from_gemini(model, kind, response)
+        if entry is None and fallback_input:
+            entry = UsageEntry(model, kind, input_tokens=estimate_tokens(fallback_input), estimated=True)
+        if entry:
+            record(entry)

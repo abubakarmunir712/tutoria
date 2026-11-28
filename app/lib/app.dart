@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'core/activity.dart';
 import 'core/api_client.dart';
+import 'core/credits.dart';
 import 'core/design/design.dart';
 import 'core/photos.dart';
 import 'core/progress.dart';
@@ -36,6 +37,9 @@ class TutoriaApp extends StatelessWidget {
             api: context.read<ApiClient>(),
             activity: context.read<ActivityTracker>(),
           ),
+        ),
+        ChangeNotifierProvider<CreditsStore>(
+          create: (context) => CreditsStore(api: context.read<ApiClient>()),
         ),
         Provider<VoiceService>(
           create: (_) => voice ?? DeviceVoiceService(),

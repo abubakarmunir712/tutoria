@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:tutoria/core/activity.dart';
 import 'package:tutoria/core/api_client.dart';
 import 'package:tutoria/core/conversations.dart';
+import 'package:tutoria/core/credits.dart';
 import 'package:tutoria/core/design/design.dart';
 import 'package:tutoria/core/leaderboard.dart';
 import 'package:tutoria/core/models.dart';
@@ -347,6 +348,58 @@ class FakeApi extends ApiClient {
   );
   final boardVisibility = <bool>[];
 
+  /// Credits: the account's summary, the packs on sale, what a purchase does, and how each
+  /// payment check answers (the last one repeats).
+  var credits = const CreditSummary(balance: 120, enforced: false);
+  var packList = const PackList(
+    paymentsEnabled: true,
+    packs: [
+      CreditPack(id: 'p1', name: 'Starter', credits: 100, amountGhs: 12),
+      CreditPack(
+        id: 'p2',
+        name: 'Popular',
+        credits: 550,
+        amountGhs: 60,
+        bonusPercent: 10,
+      ),
+    ],
+  );
+  final checkouts = <String>[];
+  var paymentChecks = <PaymentState>[
+    const PaymentState(status: 'PENDING', credits: 550),
+  ];
+  var paymentPolls = 0;
+
+  /// The credits a tutor answer reports left.
+  double? balanceAfterAsk;
+
+  /// When set, tutor questions are refused with this error.
+  ApiException? askError;
+
+  @override
+  Future<CreditSummary> creditSummary() async => credits;
+
+  @override
+  Future<PackList> creditPacks() async => packList;
+
+  @override
+  Future<Checkout> startCheckout(String packId) async {
+    checkouts.add(packId);
+    return const Checkout(
+      paymentId: 'pay-1',
+      checkoutUrl: 'https://checkout-test.theteller.net/checkout/abc',
+    );
+  }
+
+  @override
+  Future<PaymentState> payment(String paymentId) async {
+    final i = paymentPolls < paymentChecks.length
+        ? paymentPolls
+        : paymentChecks.length - 1;
+    paymentPolls++;
+    return paymentChecks[i];
+  }
+
   @override
   Future<Leaderboard> leaderboard(String learnerId) async => board;
 
@@ -393,6 +446,8 @@ class FakeApi extends ApiClient {
     String? conversationId,
     bool spoken = false,
   }) async {
+    final refused = askError;
+    if (refused != null) throw refused;
     asked.add(question);
     askedConversation = conversationId;
     askedBy = learnerId;
@@ -400,6 +455,7 @@ class FakeApi extends ApiClient {
     askedAloud = spoken;
     return ChatResponse(
       award: award,
+      balance: balanceAfterAsk,
       conversationId: 'conv-1',
       answer:
           'Great question! Before we start, what do you already know about **fractions**?\n\n'
@@ -459,6 +515,7 @@ Future<void> pumpApp(
   ActivityTracker? activity,
   LearnerPhotos? photos,
   ProgressStore? progressStore,
+  CreditsStore? creditsStore,
   AuthStatus status = AuthStatus.authenticated,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532); // 390 x 844 logical at 3x
@@ -481,6 +538,9 @@ Future<void> pumpApp(
         ChangeNotifierProvider<ActivityTracker>.value(value: tracker),
         ChangeNotifierProvider<ProgressStore>.value(
           value: progressStore ?? ProgressStore(api: fake, activity: tracker),
+        ),
+        ChangeNotifierProvider<CreditsStore>.value(
+          value: creditsStore ?? CreditsStore(api: fake),
         ),
         ChangeNotifierProvider<AuthState>.value(value: auth),
       ],

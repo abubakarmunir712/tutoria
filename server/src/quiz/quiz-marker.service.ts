@@ -1,6 +1,7 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Verdict } from '@prisma/client';
+import { AiUsageEntry, parseAiUsage } from '../billing/pricing';
 import { UsageService } from '../usage/usage.service';
 import { isExactMatch, keywordVerdict } from './quiz-rules';
 
@@ -112,14 +113,15 @@ export class QuizMarker {
     inputChars: number,
   ): Promise<{ verdict: Verdict; feedback: string } | null> {
     try {
-      await this.usage.checkAllowed(studentId, 'GRADE');
+      await this.usage.checkAllowed({ userId: null, studentId }, 'GRADE');
     } catch (e) {
-      // Over today's cost cap: keep quizzes working with the offline check.
+      // Out of credits or over today's limits: keep quizzes working with the offline check.
       if (e instanceof HttpException) return null;
       throw e;
     }
     const started = Date.now();
     let outputChars = 0;
+    let usage: AiUsageEntry[] = [];
     let ok = false;
     try {
       const res = await fetch(`${this.baseUrl}/grade`, {
@@ -132,7 +134,9 @@ export class QuizMarker {
       const data = (await res.json()) as {
         verdict?: string;
         feedback?: string;
+        usage?: unknown;
       };
+      usage = parseAiUsage(data.usage);
       const verdict = VERDICTS[String(data.verdict).toLowerCase()];
       if (!verdict) throw new Error(`Unknown verdict ${String(data.verdict)}`);
       const feedback = (data.feedback ?? '').trim();
@@ -149,6 +153,7 @@ export class QuizMarker {
         subject,
         inputChars,
         outputChars,
+        usage,
         ok,
         durationMs: Date.now() - started,
       });

@@ -21,6 +21,7 @@ from pydantic import BaseModel  # noqa: E402
 from llm import get_llm_provider  # noqa: E402
 from grading import ASSIGNMENT_SYSTEM, QUESTION_SYSTEM, assignment_prompt, parse_grade, question_prompt  # noqa: E402
 from speech import speakable_text  # noqa: E402
+from usage import collecting  # noqa: E402
 from topics import topics_for  # noqa: E402
 from retrieval import (  # noqa: E402
     WEAK_MATCH_SCORE,
@@ -55,6 +56,8 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     citations: list[dict]
+    # What the model calls behind this answer used (see usage.py); the server prices it.
+    usage: list[dict] = []
 
 
 def _answer_grounded(
@@ -122,7 +125,10 @@ def topics(grade: str, subject: str):
 
 @app.post("/ask", response_model=AskResponse)
 def ask(req: AskRequest):
-    return _answer_grounded(req.question, req.grade, req.subject, req.top_k, req.history)
+    with collecting() as usage:
+        result = _answer_grounded(req.question, req.grade, req.subject, req.top_k, req.history)
+    result.usage = usage.as_list()
+    return result
 
 
 class GradeRequest(BaseModel):
@@ -145,6 +151,7 @@ class GradeRequest(BaseModel):
 class GradeResponse(BaseModel):
     verdict: str  # 'correct' | 'partial' | 'incorrect'
     feedback: str
+    usage: list[dict] = []
 
 
 @app.post("/grade", response_model=GradeResponse)
@@ -164,7 +171,11 @@ def grade(req: GradeRequest):
             student_answer=req.answer, grade=req.grade, subject=req.subject, first_try=req.first_try,
         )
     try:
-        return parse_grade(get_llm_provider().generate_json(system, user))
+        with collecting() as usage:
+            raw = get_llm_provider().generate_json(system, user)
+        result = parse_grade(raw)
+        result["usage"] = usage.as_list()
+        return result
     except ValueError as e:
         log.warning("grader reply unusable: %s", e)
         raise HTTPException(502, "The marker gave an unusable reply")
@@ -275,6 +286,15 @@ async def ask_image(
         raise HTTPException(413, "Image is too large (max 10 MB)")
 
     content_type = image.content_type if (image.content_type or "").startswith("image/") else "image/jpeg"
+    with collecting() as usage:
+        result = _ask_image(image_bytes, content_type, grade, subject, top_k, history)
+    result.usage = usage.as_list()
+    return result
+
+
+def _ask_image(
+    image_bytes: bytes, content_type: str, grade: str | None, subject: str | None, top_k: int, history: str | None
+) -> AskResponse:
     llm = get_llm_provider()
     scan = llm.transcribe_image(image_bytes, content_type)
     if scan.unreadable:
@@ -317,9 +337,10 @@ async def transcribe_audio(audio: UploadFile = File(...)):
         raise HTTPException(413, "Audio is too large (max 10 MB)")
     content_type = audio.content_type if (audio.content_type or "").startswith("audio/") else "audio/mp4"
     started = time.perf_counter()
-    text = get_llm_provider().transcribe_audio(audio_bytes, content_type)
+    with collecting() as usage:
+        text = get_llm_provider().transcribe_audio(audio_bytes, content_type)
     log.info("stt bytes=%d seconds=%.2f chars=%d", len(audio_bytes), time.perf_counter() - started, len(text))
-    return {"text": text}
+    return {"text": text, "usage": usage.as_list()}
 
 
 @app.post("/speak")
@@ -329,6 +350,8 @@ def speak(req: SpeakRequest):
     if not spoken:
         raise HTTPException(400, "Nothing to say")
     started = time.perf_counter()
-    audio, mime = get_llm_provider().synthesize_speech(spoken)
+    with collecting() as usage:
+        audio, mime = get_llm_provider().synthesize_speech(spoken)
     log.info("tts chars=%d seconds=%.2f bytes=%d", len(spoken), time.perf_counter() - started, len(audio))
-    return Response(content=audio, media_type=mime)
+    # The body is audio, so what the call used travels in a header.
+    return Response(content=audio, media_type=mime, headers={"X-Usage": json.dumps(usage.as_list())})

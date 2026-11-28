@@ -40,6 +40,21 @@ export function pricesFromEnv(
   };
 }
 
+/** Token counts guessed from sizes, for a call whose provider reported none. */
+export function estimateTokens(
+  kind: UsageKind,
+  inputChars: number,
+  outputChars: number,
+) {
+  if (kind === 'TRANSCRIBE' || kind === 'SPEAK') return { input: 0, output: 0 };
+  const overhead =
+    kind === 'GRADE' ? MARKING_OVERHEAD_CHARS : PROMPT_OVERHEAD_CHARS;
+  return {
+    input: Math.round((inputChars + overhead) / CHARS_PER_TOKEN),
+    output: Math.round(outputChars / CHARS_PER_TOKEN),
+  };
+}
+
 export function estimateCost(
   kind: UsageKind,
   inputChars: number,
