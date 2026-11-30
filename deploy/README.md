@@ -50,11 +50,15 @@ sudo ./deploy/02-deploy.sh   # DOMAIN/EMAIL only needed again if unset in your s
 
 ## What is served where
 
+With `EXTRA_DOMAINS` set (the normal setup), the two names are separate sites:
+
 | URL | What |
 |---|---|
-| `/` , `/privacy/` , `/terms/` | The public website (static files from `site/`, served by Nginx from `/var/www/tutoria`) |
-| `/admin/` | The admin dashboard (built from `admin/`). It calls the API at `/api/...`, which Nginx forwards to the server |
-| everything else | The API the mobile app uses, unchanged |
+| `https://api.trytutoria.com/...` | Only the API the mobile app uses |
+| `https://trytutoria.com/`, `/privacy/`, `/terms/`, `/delete-account/` | The public website (static files from `site/`, served by Nginx from `/var/www/tutoria`) |
+| `https://trytutoria.com/admin/` | The admin dashboard (built from `admin/`). It calls `/api/...` on the same site, which Nginx forwards to the server, so no cross-site setup is needed |
+
+Without `EXTRA_DOMAINS`, `DOMAIN` serves all of the above on one name.
 
 The legal pages contain highlighted `[Insert ...]` placeholders (legal entity name, privacy email, address, phone). Fill them in `site/privacy/index.html` and `site/terms/index.html` and redeploy. The drafts also say they need review by a Ghana-qualified lawyer before publication.
 

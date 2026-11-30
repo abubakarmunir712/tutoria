@@ -68,19 +68,23 @@ cp -r admin/dist "$WEB_ROOT/admin"
 chown -R "$(stat -c '%u:%g' "$REPO_ROOT")" admin/dist admin/node_modules 2>/dev/null || true
 chmod -R a+rX "$WEB_ROOT"
 
-echo "==> Writing Nginx site config for $DOMAIN"
-cat > "/etc/nginx/sites-available/$DOMAIN" <<NGINX
-server {
-    listen 80;
-    server_name $DOMAIN $EXTRA_DOMAINS;
-    # Homework photos and voice recordings are uploads; nginx's 1 MB default would reject them.
-    client_max_body_size 12m;
+echo "==> Writing Nginx site config for $DOMAIN $EXTRA_DOMAINS"
+# Proxy settings shared by every route that reaches the server.
+PROXY="proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        # generous timeout: chat requests go through Qdrant + the AI provider and can take a while
+        proxy_read_timeout 60s;"
 
+# The public website, the admin dashboard and the /api route the dashboard uses.
+WEB_LOCATIONS="
     root /var/www/tutoria;
 
     # The public website and its legal pages.
     location = / { try_files /index.html =404; }
-    location ~ ^/(privacy|terms|delete-account)/?$ { try_files /\$1/index.html =404; }
+    location ~ ^/(privacy|terms|delete-account)/?\$ { try_files /\$1/index.html =404; }
     location = /style.css { expires 1h; }
     location /fonts/ { expires 30d; }
     location /img/ { expires 30d; }
@@ -89,33 +93,52 @@ server {
     # the API's own /admin/... routes would otherwise collide with this path.
     location = /admin { return 301 /admin/; }
     location /admin/ { try_files \$uri \$uri/ /admin/index.html; }
-    location /admin/assets/ { expires 1y; add_header Cache-Control "public, immutable"; }
+    location /admin/assets/ { expires 1y; add_header Cache-Control \"public, immutable\"; }
 
     # /api/foo -> the server's /foo (used by the dashboard).
     location /api/ {
         rewrite ^/api/(.*)\$ /\$1 break;
         proxy_pass http://127.0.0.1:3001;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 60s;
-    }
+        $PROXY
+    }"
 
-    # Everything else is the API the mobile app talks to, unchanged.
+API_LOCATION="
+    # The API the mobile app talks to.
     location / {
         proxy_pass http://127.0.0.1:3001;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        # generous timeout — chat requests go through Qdrant + Gemini and can take a while
-        proxy_read_timeout 60s;
-    }
+        $PROXY
+    }"
+
+if [[ -n "$EXTRA_DOMAINS" ]]; then
+  # Two sites: $DOMAIN is only the API, the extra names are the website and admin dashboard.
+  cat > "/etc/nginx/sites-available/$DOMAIN" <<NGINX
+server {
+    listen 80;
+    server_name $DOMAIN;
+    # Homework photos and voice recordings are uploads; nginx's 1 MB default would reject them.
+    client_max_body_size 12m;
+$API_LOCATION
+}
+
+server {
+    listen 80;
+    server_name $EXTRA_DOMAINS;
+    client_max_body_size 12m;
+$WEB_LOCATIONS
 }
 NGINX
+else
+  # One name for everything: the website and dashboard first, the API for all other paths.
+  cat > "/etc/nginx/sites-available/$DOMAIN" <<NGINX
+server {
+    listen 80;
+    server_name $DOMAIN;
+    client_max_body_size 12m;
+$WEB_LOCATIONS
+$API_LOCATION
+}
+NGINX
+fi
 
 ln -sf "/etc/nginx/sites-available/$DOMAIN" "/etc/nginx/sites-enabled/$DOMAIN"
 nginx -t
