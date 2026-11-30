@@ -82,7 +82,7 @@ server {
     location = / { try_files /index.html =404; }
     location ~ ^/(privacy|terms|delete-account)/?$ { try_files /\$1/index.html =404; }
     location = /style.css { expires 1h; }
-    location = /Nunito-Variable.ttf { expires 30d; }
+    location /fonts/ { expires 30d; }
     location /img/ { expires 30d; }
 
     # The admin dashboard (a single-page app). It reaches the API through /api below, because
