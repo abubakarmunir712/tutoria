@@ -162,6 +162,22 @@ class AuthState extends ChangeNotifier {
     return null;
   }
 
+  /// Deletes the signed-in account (after the password is checked by the server), then signs out.
+  /// Returns an error message to show, or null when it worked.
+  Future<String?> deleteAccount(String password) async {
+    final email = me?.email;
+    if (email == null) return 'Sign in again to delete your account.';
+    try {
+      await api.deleteAccount(identifier: email, password: password);
+    } on ApiException catch (e) {
+      return e.statusCode == 401 ? 'That password is not right.' : e.message;
+    } catch (_) {
+      return 'Could not reach Tutoria. Check your connection and try again.';
+    }
+    await logout();
+    return null;
+  }
+
   void clearError() {
     error = null;
     notifyListeners();

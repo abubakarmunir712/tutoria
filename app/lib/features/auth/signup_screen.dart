@@ -1,6 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/api_config.dart';
 import '../../core/design/design.dart';
 import '../../core/models.dart';
 import 'auth_state.dart';
@@ -23,6 +26,8 @@ class _SignupScreenState extends State<SignupScreen> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
+  bool _accepted = false;
+  bool _showConsentError = false;
 
   @override
   void dispose() {
@@ -34,7 +39,9 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final valid = _formKey.currentState!.validate();
+    if (!_accepted) setState(() => _showConsentError = true);
+    if (!valid || !_accepted) return;
     final auth = context.read<AuthState>();
     final ok = await auth.signup(
       fullName: _name.text.trim(),
@@ -130,6 +137,13 @@ class _SignupScreenState extends State<SignupScreen> {
                     const SizedBox(height: TSpace.md),
                     _ErrorBanner(auth.error!),
                   ],
+                  const SizedBox(height: TSpace.lg),
+                  _Consent(
+                    isParent: isParent,
+                    accepted: _accepted,
+                    showError: _showConsentError && !_accepted,
+                    onChanged: (v) => setState(() => _accepted = v),
+                  ),
                   const SizedBox(height: TSpace.xl),
                   TButton(
                     label: 'Create Account',
@@ -151,6 +165,89 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The tick-box to accept the Privacy Policy and Terms, with both a tap away. A parent or guardian
+/// accepts for a child; a learner on their own says a parent knows if they are under 18.
+class _Consent extends StatelessWidget {
+  const _Consent({
+    required this.isParent,
+    required this.accepted,
+    required this.showError,
+    required this.onChanged,
+  });
+
+  final bool isParent;
+  final bool accepted;
+  final bool showError;
+  final ValueChanged<bool> onChanged;
+
+  Future<void> _open(String path) => launchUrl(
+    Uri.parse('$siteUrl$path'),
+    mode: LaunchMode.externalApplication,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final link = TText.small.copyWith(
+      color: TColors.blue600,
+      decoration: TextDecoration.underline,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Checkbox(value: accepted, onChanged: (v) => onChanged(v ?? false)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text.rich(
+                  TextSpan(
+                    style: TText.small,
+                    children: [
+                      TextSpan(
+                        text: isParent
+                            ? 'I am a parent or guardian and I agree to the '
+                            : 'I agree to the ',
+                      ),
+                      TextSpan(
+                        text: 'Privacy Policy',
+                        style: link,
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => _open('/privacy/'),
+                      ),
+                      const TextSpan(text: ' and '),
+                      TextSpan(
+                        text: 'Terms',
+                        style: link,
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => _open('/terms/'),
+                      ),
+                      TextSpan(
+                        text: isParent
+                            ? ', including how my children\'s information is used.'
+                            : '. If I am under 18, my parent or guardian knows I am using Tutoria.',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (showError)
+          Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Text(
+              'Please accept to create your account.',
+              style: TText.small.copyWith(color: TColors.danger),
+            ),
+          ),
+      ],
     );
   }
 }

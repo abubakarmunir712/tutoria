@@ -420,7 +420,7 @@ function PaymentsCard() {
               {data.map((p) => (
                 <tr key={p.id} className="border-t">
                   <td className="py-2">{ago(p.createdAt)}</td>
-                  <td className="py-2">{p.user.fullName}<div className="text-xs text-muted-foreground">{p.user.email}</div></td>
+                  <td className="py-2">{p.user ? <>{p.user.fullName}<div className="text-xs text-muted-foreground">{p.user.email}</div></> : <span className="text-muted-foreground">Deleted account</span>}</td>
                   <td className="py-2">{p.packName}</td>
                   <td className="py-2 text-right tabular-nums">{credits(p.credits)}</td>
                   <td className="py-2 text-right tabular-nums">GHS {p.amountGhs.toFixed(2)}<div className="text-xs text-muted-foreground">{usd(p.usd)} at {p.usdToGhs}</div></td>

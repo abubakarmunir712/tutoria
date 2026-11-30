@@ -326,7 +326,7 @@ export interface PaymentRow {
   amountGhs: number
   usdToGhs: number
   reason: string | null
-  user: { fullName: string; email: string }
+  user: { fullName: string; email: string } | null
   createdAt: string
   paidAt: string | null
 }

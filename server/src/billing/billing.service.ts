@@ -259,7 +259,9 @@ export class BillingService {
         },
       });
       // Another request already settled it: the credits are theirs to give, not ours.
-      if (claimed.count > 0) {
+      // The account was deleted while the payment was out: there is nobody to credit. The payment
+      // stays on record as paid so it can be refunded by hand.
+      if (claimed.count > 0 && payment.userId) {
         await this.credits.apply(
           payment.userId,
           Number(payment.credits),

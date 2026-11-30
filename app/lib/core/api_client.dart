@@ -172,9 +172,24 @@ class ApiClient {
         'phone': phone,
         'password': password,
         'role': role.api,
+        // The sign-up screen only goes ahead once the person has accepted.
+        'acceptTerms': true,
       }),
     );
     return _decode(res);
+  }
+
+  /// Deletes the account and everything in it. The password is the proof it is really them.
+  Future<void> deleteAccount({
+    required String identifier,
+    required String password,
+  }) async {
+    final res = await _client.post(
+      _uri('/auth/delete-account'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'identifier': identifier, 'password': password}),
+    );
+    await _decode(res);
   }
 
   Future<Map<String, dynamic>> login({

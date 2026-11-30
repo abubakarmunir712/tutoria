@@ -132,11 +132,15 @@ void main() {
     expect(find.text('Enter your name'), findsOneWidget);
     expect(find.text('Enter a valid email'), findsOneWidget);
     expect(find.text('Use at least 8 characters'), findsOneWidget);
+    expect(find.text('Please accept to create your account.'), findsOneWidget);
 
     await fill(tester, 'Full name', 'Esi Mensah');
     await fill(tester, 'Email address', 'esi@example.com');
     await fill(tester, 'Phone number', '0241234567');
     await fill(tester, 'Password', 'correct-horse-9');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     await tester.tap(find.widgetWithText(InkWell, 'Create Account').last);
     await tester.pumpAndSettle();
 
@@ -181,6 +185,9 @@ void main() {
     await fill(tester, 'Email address', 'kofi@example.com');
     await fill(tester, 'Phone number', '0551234567');
     await fill(tester, 'Password', 'correct-horse-9');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     await tester.tap(find.widgetWithText(InkWell, 'Create Account').last);
     await tester.pumpAndSettle();
 

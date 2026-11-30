@@ -128,3 +128,10 @@ footer a:hover { text-decoration: underline; }
 .legal p { margin: 0 0 14px; }
 .legal .tbd { background: var(--yellow-tint); border-radius: 6px; padding: 0 4px; font-weight: 700; color: var(--ink); }
 .legal .other { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); font-weight: 700; }
+
+.delform { display: grid; gap: 14px; max-width: 420px; margin: 16px 0 8px; }
+.delform label { display: grid; gap: 6px; font-weight: 700; }
+.delform input:not([type=checkbox]) { font: inherit; padding: 12px 14px; border: 2px solid var(--blue-100, #d6e6ff); border-radius: 14px; }
+.delform .check { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.delform .bad { color: #c62828; font-weight: 700; }
+.delform .good { color: #1b7f3b; font-weight: 700; }

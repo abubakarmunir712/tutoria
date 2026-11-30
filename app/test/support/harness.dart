@@ -365,6 +365,10 @@ class FakeApi extends ApiClient {
     ],
   );
   final checkouts = <String>[];
+
+  /// Account deletions asked for as (identifier, password); set [deleteError] to refuse one.
+  final deletions = <(String, String)>[];
+  ApiException? deleteError;
   final redeemed = <String>[];
 
   /// What redeeming a code does: set [redeemError] to refuse it.
@@ -394,6 +398,16 @@ class FakeApi extends ApiClient {
       paymentId: 'pay-1',
       checkoutUrl: 'https://checkout-test.theteller.net/checkout/abc',
     );
+  }
+
+  @override
+  Future<void> deleteAccount({
+    required String identifier,
+    required String password,
+  }) async {
+    deletions.add((identifier, password));
+    final e = deleteError;
+    if (e != null) throw e;
   }
 
   @override

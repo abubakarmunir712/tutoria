@@ -6,5 +6,9 @@
 /// (10.0.2.2 is its alias for this machine's localhost), the machine's LAN IP on a real phone.
 const String apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'https://tutoria.abubakarmunir.dev',
+  defaultValue: 'https://api.trytutoria.com',
 );
+
+/// The public website, where the Privacy Policy, Terms and the delete-account page live. It is the
+/// same address whichever server a debug build talks to.
+const String siteUrl = 'https://trytutoria.com';

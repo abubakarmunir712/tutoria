@@ -6,7 +6,7 @@ Two scripts, run in order, on a fresh Ubuntu/Debian VPS.
 
 - A fresh Ubuntu or Debian VPS with root/sudo access
 - This repo cloned onto it (`git clone git@github.com:abubakarmunir712/tutoria.git && cd tutoria`)
-- Your domain's DNS A record pointed at the VPS's IP address (needed before step 2, for SSL)
+- DNS A records for `api.trytutoria.com`, `trytutoria.com` and `www.trytutoria.com` pointed at the VPS's IP address (needed before step 3, for SSL). Leave out `EXTRA_DOMAINS` if you only want the API name for now
 
 ## 1. Provision the machine (once)
 
@@ -27,13 +27,14 @@ Fill in `.env` with:
 - `JWT_SECRET` — generate one: `openssl rand -hex 48`
 - `QDRANT_API_URL`, `QDRANT_API_SECRET` — your Qdrant Cloud cluster
 - `LLM_PROVIDER` — `openai` or `gemini`, and the matching key: `OPENAI_API_KEY` (or `OPEN_API_KEY`) / `GEMINI_API_KEY`
-- `PUBLIC_BASE_URL` — `https://<your domain>`; theTeller sends customers back to it after paying
+- `PUBLIC_BASE_URL` — `https://api.trytutoria.com`; theTeller sends customers back to it after paying
 - `THETELLER_MERCHANT_ID`, `THETELLER_API_USER`, `THETELLER_API_KEY`, `THETELLER_MODE` — leave empty until you have keys (buying credits stays off); see *Credits and payments* below
 
 ## 3. Deploy
 
 ```bash
-sudo DOMAIN=tutoria.abubakarmunir.dev EMAIL=you@example.com ./deploy/02-deploy.sh
+sudo DOMAIN=api.trytutoria.com EXTRA_DOMAINS="trytutoria.com www.trytutoria.com" \
+  EMAIL=you@example.com ./deploy/02-deploy.sh
 ```
 
 Builds the public website (`site/`) and the admin dashboard (`admin/`, in a throwaway Node container, so Docker must be running), starts `server` + `ai-service` via Docker Compose, sets up Nginx as a reverse proxy (only the app port is bound to `127.0.0.1`, Nginx on 80/443 is the real public entry point), and gets an SSL cert via Certbot (auto-renews via the systemd timer Certbot installs).

@@ -1,6 +1,7 @@
 import { UserRole } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
+  Equals,
   IsEmail,
   IsEnum,
   IsString,
@@ -45,4 +46,8 @@ export class SignupDto {
 
   @IsEnum(UserRole)
   role: UserRole;
+
+  // The person signing up (a parent or guardian, for a child) accepts the Privacy Policy and Terms.
+  @Equals(true, { message: 'You need to accept the Privacy Policy and Terms' })
+  acceptTerms: boolean;
 }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'delete_account_dialog.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../core/credits.dart';
@@ -89,7 +92,17 @@ class ProfileScreen extends StatelessWidget {
               style: TButtonStyle.outline,
               onPressed: () => context.read<AuthState>().logout(),
             ),
-            const SizedBox(height: TSpace.lg),
+            const SizedBox(height: TSpace.sm),
+            Center(
+              child: TextButton(
+                onPressed: () => confirmDeleteAccount(context),
+                child: Text(
+                  'Delete my account',
+                  style: TText.small.copyWith(color: TColors.danger),
+                ),
+              ),
+            ),
+            const SizedBox(height: TSpace.sm),
             Center(child: Text('Tutoria', style: TText.caption)),
           ],
         ),

@@ -7,7 +7,11 @@
 # Re-run any time you deploy an update (git pull already done, or do it first).
 #
 # Usage:
-#   sudo DOMAIN=tutoria.abubakarmunir.dev EMAIL=you@example.com ./deploy/02-deploy.sh
+#   sudo DOMAIN=api.trytutoria.com EXTRA_DOMAINS="trytutoria.com www.trytutoria.com" \
+#        EMAIL=you@example.com ./deploy/02-deploy.sh
+#
+# DOMAIN is the API address (the app talks to it). EXTRA_DOMAINS are further names that serve the
+# same thing (the public website); each needs a DNS A record before the SSL step.
 
 set -euo pipefail
 
@@ -16,7 +20,10 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-DOMAIN="${DOMAIN:-tutoria.abubakarmunir.dev}"
+DOMAIN="${DOMAIN:-api.trytutoria.com}"
+EXTRA_DOMAINS="${EXTRA_DOMAINS:-}"
+CERT_ARGS=(-d "$DOMAIN")
+for d in $EXTRA_DOMAINS; do CERT_ARGS+=(-d "$d"); done
 EMAIL="${EMAIL:-}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -65,7 +72,7 @@ echo "==> Writing Nginx site config for $DOMAIN"
 cat > "/etc/nginx/sites-available/$DOMAIN" <<NGINX
 server {
     listen 80;
-    server_name $DOMAIN;
+    server_name $DOMAIN $EXTRA_DOMAINS;
     # Homework photos and voice recordings are uploads; nginx's 1 MB default would reject them.
     client_max_body_size 12m;
 
@@ -73,7 +80,7 @@ server {
 
     # The public website and its legal pages.
     location = / { try_files /index.html =404; }
-    location ~ ^/(privacy|terms)/?$ { try_files /\$1/index.html =404; }
+    location ~ ^/(privacy|terms|delete-account)/?$ { try_files /\$1/index.html =404; }
     location = /style.css { expires 1h; }
     location = /Nunito-Variable.ttf { expires 30d; }
     location /img/ { expires 30d; }
@@ -115,8 +122,8 @@ nginx -t
 systemctl reload nginx
 
 echo "==> Requesting SSL certificate for $DOMAIN"
-echo "    (make sure its DNS A record already points at this server's IP, or this fails)"
-certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect
+echo "    (every name needs a DNS A record pointing at this server's IP, or this fails)"
+certbot --nginx "${CERT_ARGS[@]}" --non-interactive --agree-tos -m "$EMAIL" --redirect
 
 echo ""
 echo "============================================================"

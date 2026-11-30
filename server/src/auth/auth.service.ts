@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -11,8 +12,12 @@ import * as crypto from 'crypto';
 import { CreditsService } from '../billing/credits.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SignupDto } from './dto/signup.dto';
-import { LoginDto } from './dto/login.dto';
+import { DeleteAccountDto, LoginDto } from './dto/login.dto';
+import { PhotoStorage } from '../students/photo-storage.service';
 import { normalizePhone } from './phone';
+
+/** Bump when the Privacy Policy or Terms change in a way people must accept again. */
+export const CONSENT_VERSION = '2026-11';
 
 const SALT_ROUNDS = 12;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -25,6 +30,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly credits: CreditsService,
+    private readonly photos: PhotoStorage,
   ) {}
 
   async signup(dto: SignupDto) {
@@ -47,6 +53,8 @@ export class AuthService {
         phone,
         passwordHash,
         role: dto.role,
+        consentAt: new Date(),
+        consentVersion: CONSENT_VERSION,
         // A student is their own learner; a parent adds children afterwards.
         ...(dto.role === UserRole.STUDENT && {
           students: { create: { name: dto.fullName } },
@@ -62,8 +70,9 @@ export class AuthService {
     return this.issueTokens(user.id);
   }
 
-  async login(dto: LoginDto) {
-    const identifier = dto.identifier.trim();
+  /** Finds the account for an email or phone and checks the password, or throws. */
+  private async verified(identifierRaw: string, password: string) {
+    const identifier = identifierRaw.trim();
     const phone = identifier.includes('@') ? null : normalizePhone(identifier);
     const user = await this.prisma.user.findFirst({
       where: {
@@ -79,12 +88,39 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const valid = await bcrypt.compare(dto.password, user.passwordHash);
+    const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       throw new UnauthorizedException('Invalid credentials');
     }
+    return user;
+  }
 
+  async login(dto: LoginDto) {
+    const user = await this.verified(dto.identifier, dto.password);
     return this.issueTokens(user.id);
+  }
+
+  /**
+   * Deletes an account and everything under it: the learners, their chats, quiz answers and progress,
+   * credits and sign-ins, and the profile pictures. Asks for the password so a borrowed phone cannot
+   * do it. What stays: payment records (kept for the accounts, no longer linked to anyone) and usage
+   * figures with no name on them.
+   */
+  async deleteAccount(dto: DeleteAccountDto) {
+    const user = await this.verified(dto.identifier, dto.password);
+    if (user.isAdmin) {
+      throw new ForbiddenException(
+        'Admin accounts are removed by another administrator.',
+      );
+    }
+    const students = await this.prisma.student.findMany({
+      where: { userId: user.id },
+      select: { id: true },
+    });
+    await this.prisma.user.delete({ where: { id: user.id } });
+    for (const s of students) await this.photos.remove(s.id);
+    this.logger.log(`Account deleted: ${user.id}`);
+    return { deleted: true };
   }
 
   async refresh(rawToken: string) {
