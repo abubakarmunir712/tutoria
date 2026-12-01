@@ -37,7 +37,7 @@ sudo DOMAIN=api.trytutoria.com EXTRA_DOMAINS="trytutoria.com www.trytutoria.com"
   EMAIL=you@example.com ./deploy/02-deploy.sh
 ```
 
-Builds the public website (`site/`) and the admin dashboard (`admin/`, in a throwaway Node container, so Docker must be running), starts `server` + `ai-service` via Docker Compose, sets up Nginx as a reverse proxy (only the app port is bound to `127.0.0.1`, Nginx on 80/443 is the real public entry point), and gets an SSL cert via Certbot (auto-renews via the systemd timer Certbot installs).
+Builds the React site in `web/` (landing page, web app and admin dashboard, in a throwaway Node container, so Docker must be running), starts `server` + `ai-service` via Docker Compose, sets up Nginx as a reverse proxy (only the app port is bound to `127.0.0.1`, Nginx on 80/443 is the real public entry point), and gets an SSL cert via Certbot (auto-renews via the systemd timer Certbot installs).
 
 ## Redeploying after code changes
 
@@ -55,13 +55,13 @@ With `EXTRA_DOMAINS` set (the normal setup), the two names are separate sites:
 | URL | What |
 |---|---|
 | `https://api.trytutoria.com/...` | Only the API the mobile app uses |
-| `https://trytutoria.com/`, `/privacy/`, `/terms/`, `/delete-account/` | The public website (static files from `site/`, served by Nginx from `/var/www/tutoria`) |
-| `https://trytutoria.com/app/` | The web app for parents and learners: the same Flutter app as on phones, built for the browser by the deploy script (a throwaway container; the first run downloads the Flutter SDK, which takes several minutes) and calling `/api` on the same site |
-| `https://trytutoria.com/admin/` | The admin dashboard (built from `admin/`). It calls `/api/...` on the same site, which Nginx forwards to the server, so no cross-site setup is needed |
+| `https://trytutoria.com/`, `/privacy`, `/terms`, `/delete-account` | The public website (React, built from `web/`, served by Nginx from `/var/www/tutoria`) |
+| `https://trytutoria.com/app` | The web app for parents and learners (React, same account as the phone app) |
+| `https://trytutoria.com/admin/` | The admin dashboard (React, also from `web/`). It calls `/api/...` on the same site, which Nginx forwards to the server, so no cross-site setup is needed |
 
 Without `EXTRA_DOMAINS`, `DOMAIN` serves all of the above on one name.
 
-The legal pages contain highlighted `[Insert ...]` placeholders (legal entity name, privacy email, address, phone). Fill them in `site/privacy/index.html` and `site/terms/index.html` and redeploy. The drafts also say they need review by a Ghana-qualified lawyer before publication.
+The legal pages contain highlighted `[Insert ...]` placeholders (legal entity name, privacy email, address, phone). Fill them in `web/src/site/content/privacy.html`, `web/src/site/content/terms.html` and `web/src/site/DeleteAccountPage.tsx`, then redeploy. The drafts also say they need review by a Ghana-qualified lawyer before publication.
 
 ## Credits and payments
 

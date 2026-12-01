@@ -25,7 +25,17 @@ const tabFromHash = (): Tab => {
   return TABS.some((t) => t.id === id) ? (id as Tab) : "overview"
 }
 
-export function App() {
+export function AdminApp() {
+  // The dashboard is for staff only: keep it out of search results and name the tab.
+  useEffect(() => {
+    document.title = "Tutoria Admin"
+    const meta = document.createElement("meta")
+    meta.name = "robots"
+    meta.content = "noindex"
+    document.head.appendChild(meta)
+    return () => meta.remove()
+  }, [])
+
   // A saved session is checked with the server before the dashboard is shown.
   const [state, setState] = useState<"checking" | "out" | "in">(hasSession() ? "checking" : "out")
   const [tab, setTab] = useState<Tab>(tabFromHash)
@@ -103,4 +113,4 @@ export function App() {
   )
 }
 
-export default App
+export default AdminApp

@@ -5,8 +5,8 @@ import { defineConfig } from "vite"
 
 // https://vite.dev/config/
 export default defineConfig({
-  // The dashboard is served at /admin on the same domain as the site.
-  base: "/admin/",
+  // One site: the landing page at /, the web app at /app and the dashboard at /admin.
+  base: "/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
