@@ -186,7 +186,7 @@ String schoolTypeText(String code) => switch (code) {
   _ => code,
 };
 
-/// The account's credit balance, shown once the server is charging credits.
+/// The account's credit balance, with the way to add more and to see recent activity.
 class _CreditsCard extends StatefulWidget {
   const _CreditsCard({required this.owner});
 
@@ -208,7 +208,7 @@ class _CreditsCardState extends State<_CreditsCard> {
   @override
   Widget build(BuildContext context) {
     final summary = context.watch<CreditsStore>().summary;
-    if (summary == null || !summary.enforced) return const SizedBox.shrink();
+    if (summary == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: TSpace.md),
       child: TCard(
@@ -229,7 +229,9 @@ class _CreditsCardState extends State<_CreditsCard> {
                 children: [
                   Text('Credits', style: TText.subheading),
                   Text(
-                    '${formatCredits(summary.balance)} left · tap to top up',
+                    summary.enforced
+                        ? '${formatCredits(summary.balance)} left · tap to top up'
+                        : '${formatCredits(summary.balance)} credits · tap to add more',
                     style: TText.small,
                   ),
                 ],
