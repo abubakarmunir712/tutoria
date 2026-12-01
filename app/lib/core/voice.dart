@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:record/record.dart';
 
 /// Microphone and speaker, kept behind an interface so screens can be tested without a device.
@@ -11,7 +13,7 @@ abstract class VoiceService {
   Future<bool> startRecording();
 
   /// Stops and returns the recording, or null if nothing was recorded.
-  Future<File?> stopRecording();
+  Future<XFile?> stopRecording();
 
   /// Plays a tutor reply. Completes when playback ends or is stopped.
   Future<void> play(Uint8List audio, {String mimeType = 'audio/wav'});
@@ -29,12 +31,14 @@ class DeviceVoiceService implements VoiceService {
   Future<bool> startRecording() async {
     if (!await _recorder.hasPermission()) return false;
     await _player.stop();
-    final path =
-        '${Directory.systemTemp.path}/question-${DateTime.now().millisecondsSinceEpoch}.m4a';
-    // Speech only needs 16 kHz mono; it keeps the upload small on mobile data.
+    // Speech only needs 16 kHz mono; it keeps the upload small on mobile data. Browsers cannot
+    // record AAC, so the web version records WebM (Opus) in memory instead of to a file.
+    final path = kIsWeb
+        ? ''
+        : '${Directory.systemTemp.path}/question-${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
+      RecordConfig(
+        encoder: kIsWeb ? AudioEncoder.opus : AudioEncoder.aacLc,
         sampleRate: 16000,
         numChannels: 1,
       ),
@@ -44,11 +48,14 @@ class DeviceVoiceService implements VoiceService {
   }
 
   @override
-  Future<File?> stopRecording() async {
+  Future<XFile?> stopRecording() async {
     final path = await _recorder.stop();
-    if (path == null) return null;
+    if (path == null || path.isEmpty) return null;
+    if (kIsWeb) {
+      return XFile(path, mimeType: 'audio/webm', name: 'question.webm');
+    }
     final file = File(path);
-    return await file.exists() ? file : null;
+    return await file.exists() ? XFile(path) : null;
   }
 
   @override

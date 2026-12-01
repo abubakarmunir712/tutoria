@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:provider/provider.dart';
 import 'package:tutoria/core/activity.dart';
 import 'package:tutoria/core/api_client.dart';
@@ -319,7 +320,7 @@ class FakeApi extends ApiClient {
   bool askedAloud = false;
 
   @override
-  Future<String> transcribeAudio(File audio, {String? learnerId}) async =>
+  Future<String> transcribeAudio(XFile audio, {String? learnerId}) async =>
       heard;
 
   @override
@@ -517,9 +518,9 @@ class FakeVoice implements VoiceService {
   }
 
   @override
-  Future<File?> stopRecording() async {
+  Future<XFile?> stopRecording() async {
     recordingsStopped++;
-    return File('/tmp/fake-question.m4a');
+    return XFile('/tmp/fake-question.m4a');
   }
 
   @override

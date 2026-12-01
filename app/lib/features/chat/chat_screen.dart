@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,8 +24,8 @@ class _ChatMessage {
   _ChatMessage.user(this.text)
     : isUser = true,
       citations = const [],
-      imagePath = null;
-  _ChatMessage.image(this.imagePath)
+      image = null;
+  _ChatMessage.image(this.image)
     : isUser = true,
       text = null,
       citations = const [];
@@ -35,13 +34,13 @@ class _ChatMessage {
   _ChatMessage.pastPhoto()
     : isUser = true,
       text = 'Sent a homework photo',
-      imagePath = null,
+      image = null,
       citations = const [];
-  _ChatMessage.ai(this.text, this.citations) : isUser = false, imagePath = null;
+  _ChatMessage.ai(this.text, this.citations) : isUser = false, image = null;
 
   final bool isUser;
   final String? text;
-  final String? imagePath;
+  final Uint8List? image;
   final List<ChatCitation> citations;
 }
 
@@ -238,7 +237,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return recent
         .map((m) {
           final content =
-              m.text ?? (m.imagePath != null ? '[Sent a homework photo]' : '');
+              m.text ?? (m.image != null ? '[Sent a homework photo]' : '');
           return {'role': m.isUser ? 'user' : 'assistant', 'content': content};
         })
         .where((m) => m['content']!.isNotEmpty)
@@ -475,11 +474,13 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     if (picked == null || !mounted) return;
 
-    final file = File(picked.path);
+    final file = picked;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
     _recordActivity();
     final history = _buildHistory();
     setState(() {
-      _messages.add(_ChatMessage.image(file.path));
+      _messages.add(_ChatMessage.image(bytes));
       _sending = true;
     });
     _scrollToEnd();
@@ -973,7 +974,7 @@ class _MessageBubble extends StatelessWidget {
 
     final bubble = Container(
       constraints: BoxConstraints(maxWidth: maxWidth),
-      padding: message.imagePath != null
+      padding: message.image != null
           ? const EdgeInsets.all(6)
           : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -985,10 +986,10 @@ class _MessageBubble extends StatelessWidget {
           bottomRight: Radius.circular(user ? 4 : 18),
         ),
       ),
-      child: message.imagePath != null
+      child: message.image != null
           ? ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.file(File(message.imagePath!), width: 200),
+              child: Image.memory(message.image!, width: 200),
             )
           : user
           ? Text(

@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import 'api_config.dart';
 import 'conversations.dart';
@@ -12,6 +13,25 @@ import 'models.dart';
 import 'progress.dart';
 import 'quiz.dart';
 import 'secure_storage.dart';
+
+/// The type to send a photo or recording as: what the picker said, else judged by the name.
+MediaType _mediaType(String? declared, String name) {
+  if (declared != null && declared.contains('/')) {
+    return MediaType.parse(declared);
+  }
+  final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+  return switch (ext) {
+    'png' => MediaType('image', 'png'),
+    'webp' => MediaType('image', 'webp'),
+    'heic' => MediaType('image', 'heic'),
+    'm4a' || 'mp4' || 'aac' => MediaType('audio', 'mp4'),
+    'webm' => MediaType('audio', 'webm'),
+    'wav' => MediaType('audio', 'wav'),
+    'mp3' => MediaType('audio', 'mpeg'),
+    'ogg' => MediaType('audio', 'ogg'),
+    _ => MediaType('image', 'jpeg'),
+  };
+}
 
 class ChatCitation {
   ChatCitation({
@@ -564,8 +584,20 @@ class ApiClient {
     return ChatResponse.fromJson(await _decode(res));
   }
 
+  /// A picked photo or recording as a form part. Read from bytes, not a path, because the web
+  /// has no file paths.
+  Future<http.MultipartFile> _filePart(String field, XFile file) async {
+    final name = file.name.isEmpty ? field : file.name;
+    return http.MultipartFile.fromBytes(
+      field,
+      await file.readAsBytes(),
+      filename: name,
+      contentType: _mediaType(file.mimeType, name),
+    );
+  }
+
   Future<ChatResponse> askWithImage({
-    required File image,
+    required XFile image,
     String? grade,
     String? subject,
     List<Map<String, String>>? history,
@@ -577,7 +609,7 @@ class ApiClient {
       // A multipart request can only be sent once, so each attempt builds its own.
       final request = http.MultipartRequest('POST', _uri('/chat/ask-image'))
         ..headers['Authorization'] = 'Bearer $token'
-        ..files.add(await http.MultipartFile.fromPath('image', image.path));
+        ..files.add(await _filePart('image', image));
       if (grade != null) request.fields['grade'] = grade;
       if (subject != null) request.fields['subject'] = subject;
       if (learnerId != null) request.fields['studentId'] = learnerId;
@@ -595,11 +627,11 @@ class ApiClient {
   }
 
   /// A spoken question as text. The caller shows it and sends it like a typed message.
-  Future<String> transcribeAudio(File audio, {String? learnerId}) async {
+  Future<String> transcribeAudio(XFile audio, {String? learnerId}) async {
     final res = await _authed((token) async {
       final request = http.MultipartRequest('POST', _uri('/chat/transcribe'))
         ..headers['Authorization'] = 'Bearer $token'
-        ..files.add(await http.MultipartFile.fromPath('audio', audio.path));
+        ..files.add(await _filePart('audio', audio));
       if (learnerId != null) request.fields['studentId'] = learnerId;
       return http.Response.fromStream(await _client.send(request));
     });
