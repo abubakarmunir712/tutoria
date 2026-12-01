@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:record/record.dart';
 
@@ -31,14 +30,12 @@ class DeviceVoiceService implements VoiceService {
   Future<bool> startRecording() async {
     if (!await _recorder.hasPermission()) return false;
     await _player.stop();
-    // Speech only needs 16 kHz mono; it keeps the upload small on mobile data. Browsers cannot
-    // record AAC, so the web version records WebM (Opus) in memory instead of to a file.
-    final path = kIsWeb
-        ? ''
-        : '${Directory.systemTemp.path}/question-${DateTime.now().millisecondsSinceEpoch}.m4a';
+    final path =
+        '${Directory.systemTemp.path}/question-${DateTime.now().millisecondsSinceEpoch}.m4a';
+    // Speech only needs 16 kHz mono; it keeps the upload small on mobile data.
     await _recorder.start(
-      RecordConfig(
-        encoder: kIsWeb ? AudioEncoder.opus : AudioEncoder.aacLc,
+      const RecordConfig(
+        encoder: AudioEncoder.aacLc,
         sampleRate: 16000,
         numChannels: 1,
       ),
@@ -50,10 +47,7 @@ class DeviceVoiceService implements VoiceService {
   @override
   Future<XFile?> stopRecording() async {
     final path = await _recorder.stop();
-    if (path == null || path.isEmpty) return null;
-    if (kIsWeb) {
-      return XFile(path, mimeType: 'audio/webm', name: 'question.webm');
-    }
+    if (path == null) return null;
     final file = File(path);
     return await file.exists() ? XFile(path) : null;
   }

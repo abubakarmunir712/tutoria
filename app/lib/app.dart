@@ -54,49 +54,7 @@ class TutoriaApp extends StatelessWidget {
         title: 'Tutoria',
         debugShowCheckedModeBanner: false,
         theme: buildTutoriaTheme(),
-        builder: (context, child) => WideScreenFrame(child: child!),
         home: const AuthGate(),
-      ),
-    );
-  }
-}
-
-/// On a wide window (a laptop browser, a tablet) the phone layout would stretch across the whole
-/// screen. This keeps it to a readable column in the middle, on a tinted backdrop.
-class WideScreenFrame extends StatelessWidget {
-  const WideScreenFrame({super.key, required this.child});
-
-  final Widget child;
-
-  static const _breakpoint = 760.0;
-  static const _columnWidth = 560.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    if (size.width <= _breakpoint) return child;
-    return ColoredBox(
-      color: TColors.blue100,
-      child: Center(
-        child: SizedBox(
-          width: _columnWidth,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              boxShadow: [
-                BoxShadow(
-                  color: TColors.ink.withValues(alpha: 0.12),
-                  blurRadius: 40,
-                ),
-              ],
-            ),
-            // The column is its own screen: pop-ups and sheets size to it, not to the window.
-            child: MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(size: Size(_columnWidth, size.height)),
-              child: ClipRect(child: child),
-            ),
-          ),
-        ),
       ),
     );
   }
