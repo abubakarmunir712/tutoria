@@ -22,6 +22,9 @@ fi
 
 DOMAIN="${DOMAIN:-api.trytutoria.com}"
 EXTRA_DOMAINS="${EXTRA_DOMAINS:-}"
+# The name the website, admin dashboard and web app are served from.
+WEB_DOMAIN="${EXTRA_DOMAINS%% *}"
+WEB_DOMAIN="${WEB_DOMAIN:-$DOMAIN}"
 CERT_ARGS=(-d "$DOMAIN")
 for d in $EXTRA_DOMAINS; do CERT_ARGS+=(-d "$d"); done
 EMAIL="${EMAIL:-}"
@@ -60,12 +63,24 @@ WEB_ROOT=/var/www/tutoria
 rm -rf admin/dist
 docker run --rm -v "$REPO_ROOT/admin":/app -w /app -e VITE_API_URL=/api node:22-alpine \
   sh -c "npm install -g pnpm@10 >/dev/null && pnpm install --frozen-lockfile && pnpm build"
+
+echo "==> Building the web app (Flutter, in a throwaway container; the first run downloads a large image)"
+# The web app is served at /app/ and reaches the API through /api on its own site, so the browser
+# makes no cross-site requests.
+rm -rf app/build/web
+# A failed web build must not block the rest of the deploy: the API and website still go out.
+if ! docker run --rm -v "$REPO_ROOT/app":/app -w /app ghcr.io/cirruslabs/flutter:stable \
+  sh -c "flutter config --no-analytics >/dev/null 2>&1; flutter pub get && flutter build web --release --base-href /app/ --dart-define=API_BASE_URL=https://$WEB_DOMAIN/api"; then
+  echo "!! The web app did not build. Continuing without it; see the output above." >&2
+fi
+
 mkdir -p "$WEB_ROOT"
-rm -rf "$WEB_ROOT/admin"
+rm -rf "$WEB_ROOT/admin" "$WEB_ROOT/app"
 cp -r site/. "$WEB_ROOT/"
 cp -r admin/dist "$WEB_ROOT/admin"
+[[ -d app/build/web ]] && cp -r app/build/web "$WEB_ROOT/app"
 # the container ran as root; hand the build output back so later git/pnpm runs aren't blocked
-chown -R "$(stat -c '%u:%g' "$REPO_ROOT")" admin/dist admin/node_modules 2>/dev/null || true
+chown -R "$(stat -c '%u:%g' "$REPO_ROOT")" admin/dist admin/node_modules app/build app/.dart_tool app/pubspec.lock 2>/dev/null || true
 chmod -R a+rX "$WEB_ROOT"
 
 echo "==> Writing Nginx site config for $DOMAIN $EXTRA_DOMAINS"
@@ -95,7 +110,11 @@ WEB_LOCATIONS="
     location /admin/ { try_files \$uri \$uri/ /admin/index.html; }
     location /admin/assets/ { expires 1y; add_header Cache-Control \"public, immutable\"; }
 
-    # /api/foo -> the server's /foo (used by the dashboard).
+    # The web app for parents and learners (Flutter). Kept fresh: the browser re-checks it each visit.
+    location = /app { return 301 /app/; }
+    location /app/ { try_files \$uri \$uri/ /app/index.html; add_header Cache-Control \"no-cache\"; }
+
+    # /api/foo -> the server's /foo (used by the dashboard and the web app).
     location /api/ {
         rewrite ^/api/(.*)\$ /\$1 break;
         proxy_pass http://127.0.0.1:3001;
