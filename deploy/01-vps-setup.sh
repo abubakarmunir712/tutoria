@@ -104,7 +104,7 @@ echo "  postgresql://tutoria:${DB_PASSWORD}@host.docker.internal:5432/tutoria?sc
 echo ""
 echo "Save that now — the password is not stored anywhere else by this script."
 echo "Put it in the repo's root .env file (see .env.example) along with your"
-echo "other secrets (JWT_SECRET, QDRANT_*, GEMINI_*), then run 02-deploy.sh."
+echo "other secrets (JWT_SECRET, QDRANT_*, OPENAI_API_KEY), then run 02-deploy.sh."
 echo ""
 echo "Before running 02-deploy.sh: point your domain's DNS A record at this"
 echo "server's IP address, or the SSL step will fail."

@@ -78,15 +78,3 @@ def from_openai(model: str, kind: str, usage) -> UsageEntry | None:
     if not prompt and not output:
         return None
     return UsageEntry(model, kind, prompt, output, min(cached, prompt))
-
-
-def from_gemini(model: str, kind: str, response) -> UsageEntry | None:
-    meta = getattr(response, "usage_metadata", None)
-    if meta is None:
-        return None
-    prompt = _n(getattr(meta, "prompt_token_count", None)) + _n(getattr(meta, "tool_use_prompt_token_count", None))
-    output = _n(getattr(meta, "candidates_token_count", None)) + _n(getattr(meta, "thoughts_token_count", None))
-    cached = _n(getattr(meta, "cached_content_token_count", None))
-    if not prompt and not output:
-        return None
-    return UsageEntry(model, kind, prompt, output, min(cached, prompt))

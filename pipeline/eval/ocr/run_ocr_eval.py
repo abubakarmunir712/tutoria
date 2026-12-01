@@ -18,7 +18,7 @@ turns on the same scoring; without it you just get the transcription and retriev
 judge by eye.
 
 Run (from pipeline/):  python eval/ocr/run_ocr_eval.py [--real] [--only NAME ...] [-v]
-Needs GEMINI_API_KEY and the Qdrant settings in the repo-root .env (it calls the real APIs).
+Needs OPENAI_API_KEY and the Qdrant settings in the repo-root .env (it calls the real APIs).
 """
 
 import argparse

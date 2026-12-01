@@ -1,7 +1,7 @@
 """
 Provider-agnostic interface for the generation LLM.
 
-Swapping providers (e.g. Gemini -> Claude -> GPT) means adding a new class here
+Swapping providers (e.g. OpenAI -> Claude) means adding a new class here
 and registering it in `__init__.py`'s factory — nothing else in the codebase
 (retrieval, the FastAPI service, prompt construction) needs to change.
 """

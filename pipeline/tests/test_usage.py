@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from usage import collecting, estimate_tokens, from_gemini, from_openai, record, UsageEntry  # noqa: E402
+from usage import collecting, estimate_tokens, from_openai, record, UsageEntry  # noqa: E402
 
 
 class OpenAiUsage(unittest.TestCase):
@@ -28,16 +28,6 @@ class OpenAiUsage(unittest.TestCase):
         self.assertIsNone(from_openai("m", "chat", None))
         self.assertIsNone(from_openai("m", "chat", NS(prompt_tokens=0, completion_tokens=0)))
 
-
-class GeminiUsage(unittest.TestCase):
-    def test_thinking_tokens_count_as_output(self):
-        meta = NS(prompt_token_count=1500, candidates_token_count=200, thoughts_token_count=300,
-                  cached_content_token_count=500, tool_use_prompt_token_count=None)
-        e = from_gemini("gemini-2.5-flash", "chat", NS(usage_metadata=meta))
-        self.assertEqual((e.input_tokens, e.output_tokens, e.cached_tokens), (1500, 500, 500))
-
-    def test_no_metadata(self):
-        self.assertIsNone(from_gemini("m", "chat", NS(usage_metadata=None)))
 
 
 class Collector(unittest.TestCase):

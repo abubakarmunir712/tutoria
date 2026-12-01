@@ -34,7 +34,7 @@ cd "$REPO_ROOT"
 
 if [[ ! -f .env ]]; then
   echo "No .env file at repo root. Copy .env.example to .env and fill in real values first:" >&2
-  echo "  DATABASE_URL, JWT_SECRET, QDRANT_API_URL, QDRANT_API_SECRET, GEMINI_API_KEY (or OPENAI_API_KEY with LLM_PROVIDER=openai)" >&2
+  echo "  DATABASE_URL, JWT_SECRET, QDRANT_API_URL, QDRANT_API_SECRET, OPENAI_API_KEY" >&2
   exit 1
 fi
 

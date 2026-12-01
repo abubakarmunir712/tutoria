@@ -304,7 +304,6 @@ function ModelsCard({ models, onChanged }: { models: AiModel[]; onChanged: () =>
           Provider
           <select className={`${field} mt-1 block`} value={adding.provider} onChange={(e) => setAdding({ ...adding, provider: e.target.value })}>
             <option value="openai">OpenAI</option>
-            <option value="gemini">Gemini</option>
           </select>
         </label>
         <label className="text-xs font-bold">

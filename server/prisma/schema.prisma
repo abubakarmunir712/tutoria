@@ -239,7 +239,7 @@ enum AiModelKind {
 model AiModel {
   id          String      @id @default(uuid())
   provider    String
-  // The id we configure and the AI service reports (OPENAI_MODEL, GEMINI_MODEL, ...).
+  // The id we configure and the AI service reports (OPENAI_MODEL, OPENAI_STT_MODEL, ...).
   model       String      @unique
   label       String
   kind        AiModelKind @default(CHAT)

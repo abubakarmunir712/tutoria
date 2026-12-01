@@ -26,7 +26,7 @@ Fill in `.env` with:
 - `DATABASE_URL` — from step 1's output
 - `JWT_SECRET` — generate one: `openssl rand -hex 48`
 - `QDRANT_API_URL`, `QDRANT_API_SECRET` — your Qdrant Cloud cluster
-- `LLM_PROVIDER` — `openai` or `gemini`, and the matching key: `OPENAI_API_KEY` (or `OPEN_API_KEY`) / `GEMINI_API_KEY`
+- `OPENAI_API_KEY` (or `OPEN_API_KEY`) — OpenAI runs the tutor, speech to text and the spoken replies
 - `PUBLIC_BASE_URL` — `https://api.trytutoria.com`; theTeller sends customers back to it after paying
 - `THETELLER_MERCHANT_ID`, `THETELLER_API_USER`, `THETELLER_API_KEY`, `THETELLER_MODE` — leave empty until you have keys (buying credits stays off); see *Credits and payments* below
 

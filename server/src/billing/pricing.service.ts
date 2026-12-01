@@ -60,7 +60,7 @@ export class PricingService {
         update: {},
         create: {
           model: entry.model,
-          provider: /gemini/i.test(entry.model) ? 'gemini' : 'openai',
+          provider: 'openai',
           label: entry.model,
           kind: KIND[entry.kind],
           ...this.fallback,

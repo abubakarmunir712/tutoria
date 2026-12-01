@@ -7,7 +7,7 @@ student-friendly title for each, seeing the strand, the sibling topic names and 
 content standard and indicators. Names are saved to data/topic_names.json (commit it; review it)
 and reapplied by ingest_all.py on every extraction.
 
-Run (from pipeline/, needs GEMINI_API_KEY in the repo-root .env):
+Run (from pipeline/, needs OPENAI_API_KEY in the repo-root .env):
   python src/name_topics.py --records-dir /tmp/extracted   # JSON from ingest_all.py --extract-only
   python src/name_topics.py --dry-run                      # list what would be named, no API calls
 """
@@ -122,39 +122,30 @@ def main():
                 print(f"  {slug:42} {code:9} now: {name[:50]!r} ({len(rs)} records, inferred={rs[0].get('substrand_inferred')})")
         return
 
-    from google import genai
-    from google.genai import types
-    from pydantic import BaseModel
+    from openai import OpenAI
 
-    class Title(BaseModel):
-        id: str
-        title: str
-
-    class Titles(BaseModel):
-        names: list[Title]
-
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY") or os.environ["OPEN_API_KEY"])
+    model = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
     names = dict(stored)
     for slug, grade, strand, subject, todo, siblings in plan:
         prompt = build_prompt(subject, grade, strand, todo, siblings)
         for attempt in range(6):
             try:
-                response = client.models.generate_content(
+                response = client.chat.completions.create(
                     model=model,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(temperature=0, response_mime_type="application/json", response_schema=Titles),
+                    temperature=0,
+                    response_format={"type": "json_object"},
+                    messages=[{"role": "user", "content": prompt}],
                 )
                 break
             except Exception as exc:  # network blips and rate limits: wait and retry
                 if attempt == 5:
                     raise
-                # Rate limits (the free Gemini tier allows 15 requests a minute) say how long to wait.
-                wait = 35 if "429" in str(exc) else 3 * (attempt + 1)
+                wait = 20 if "429" in str(exc) else 3 * (attempt + 1)
                 print(f"  (waiting {wait}s after {type(exc).__name__})")
                 time.sleep(wait)
         by_id = {f"{code}|{name}": (code, name, rs) for (code, name), rs in todo.items()}
-        for item in json.loads(response.text)["names"]:
+        for item in json.loads(response.choices[0].message.content or "{}").get("names", []):
             if item["id"] in by_id and item["title"].strip():
                 code, name, rs = by_id[item["id"]]
                 key = group_key(slug, rs[0]["indicator_code"], name)

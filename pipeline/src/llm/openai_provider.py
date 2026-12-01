@@ -11,11 +11,13 @@ from usage import PCM_BYTES_PER_SECOND, STT_BYTES_PER_SECOND, STT_TOKENS_PER_SEC
 from .base import LlmProvider, Transcription
 from .prompts import SYSTEM_PROMPT, TRANSCRIBE_AUDIO_PROMPT, TRANSCRIBE_PROMPT, format_context
 
-# Style for the spoken reply. gpt-4o-mini-tts takes this as a separate field, so (unlike Gemini
-# TTS) it is never read aloud.
+# Style for the spoken reply. gpt-4o-mini-tts takes this as a separate field, so it is never read
+# aloud. OpenAI has no Ghanaian voice; the accent is steered here, in plain English.
 TTS_INSTRUCTIONS = (
-    "Speak as a warm, patient, encouraging tutor talking to a school child. Clear, friendly and "
-    "unhurried, with a natural Ghanaian-English-friendly pace."
+    "Accent: a clear, educated Ghanaian English accent, the way a good Ghanaian schoolteacher "
+    "from Accra speaks. Keep English words, but with Ghanaian vowels, rhythm and intonation, not "
+    "British or American. Tone: warm, patient and encouraging, talking to a school child. "
+    "Pace: unhurried, with short pauses between ideas."
 )
 
 

@@ -13,7 +13,7 @@
 #
 # What it starts (state lives in .dev/, which is git-ignored):
 #   Postgres   a private cluster on port 54329 (no password, localhost only), migrated + seeded
-#   AI service FastAPI on 127.0.0.1:8000 (uses Qdrant + Gemini from the repo-root .env)
+#   AI service FastAPI on 127.0.0.1:8000 (uses Qdrant + OpenAI from the repo-root .env)
 #   Server     NestJS on 0.0.0.0:3001, so a phone on the same Wi-Fi can reach it
 # Port 3001 (not 3000) so it can sit beside other projects' dev servers.
 #
