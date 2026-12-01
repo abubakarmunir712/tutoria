@@ -69,8 +69,12 @@ echo "==> Building the web app (Flutter, in a throwaway container; the first run
 # makes no cross-site requests.
 rm -rf app/build/web
 # A failed web build must not block the rest of the deploy: the API and website still go out.
-if ! docker run --rm -v "$REPO_ROOT/app":/app -w /app ghcr.io/cirruslabs/flutter:stable \
-  sh -c "flutter config --no-analytics >/dev/null 2>&1; flutter pub get && flutter build web --release --base-href /app/ --dart-define=API_BASE_URL=https://$WEB_DOMAIN/api"; then
+# The Flutter version must match what the app was built and tested with (see app/pubspec.yaml).
+FLUTTER_VERSION="${FLUTTER_VERSION:-3.47.5}"
+if ! docker run --rm -v "$REPO_ROOT/app":/app -v tutoria-flutter-sdk:/sdk \
+  -v "$REPO_ROOT/deploy/build-web.sh":/build-web.sh:ro -w /app \
+  -e FLUTTER_VERSION="$FLUTTER_VERSION" -e WEB_DOMAIN="$WEB_DOMAIN" \
+  ghcr.io/cirruslabs/flutter:stable sh /build-web.sh; then
   echo "!! The web app did not build. Continuing without it; see the output above." >&2
 fi
 
@@ -165,7 +169,7 @@ systemctl reload nginx
 
 echo "==> Requesting SSL certificate for $DOMAIN"
 echo "    (every name needs a DNS A record pointing at this server's IP, or this fails)"
-certbot --nginx "${CERT_ARGS[@]}" --non-interactive --agree-tos -m "$EMAIL" --redirect
+certbot --nginx "${CERT_ARGS[@]}" --expand --non-interactive --agree-tos -m "$EMAIL" --redirect
 
 echo ""
 echo "============================================================"

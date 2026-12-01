@@ -56,7 +56,7 @@ With `EXTRA_DOMAINS` set (the normal setup), the two names are separate sites:
 |---|---|
 | `https://api.trytutoria.com/...` | Only the API the mobile app uses |
 | `https://trytutoria.com/`, `/privacy/`, `/terms/`, `/delete-account/` | The public website (static files from `site/`, served by Nginx from `/var/www/tutoria`) |
-| `https://trytutoria.com/app/` | The web app for parents and learners: the same Flutter app as on phones, built for the browser by the deploy script (a throwaway Flutter container; the first run downloads a large image) and calling `/api` on the same site |
+| `https://trytutoria.com/app/` | The web app for parents and learners: the same Flutter app as on phones, built for the browser by the deploy script (a throwaway container; the first run downloads the Flutter SDK, which takes several minutes) and calling `/api` on the same site |
 | `https://trytutoria.com/admin/` | The admin dashboard (built from `admin/`). It calls `/api/...` on the same site, which Nginx forwards to the server, so no cross-site setup is needed |
 
 Without `EXTRA_DOMAINS`, `DOMAIN` serves all of the above on one name.
