@@ -42,7 +42,7 @@ export function LearnerFormPage() {
   return (
     <div className="mx-auto max-w-lg">
       <Heading sub={isParent ? "This helps Tutoria match the right lessons." : "This helps Tutoria match the right lessons for you."}>
-        {existing ? `${existing.name}'s details` : isParent ? "Tell us about your child" : "Tell us about you"}
+        {existing && !first ? `${existing.name}'s details` : isParent ? "Tell us about your child" : "Tell us about you"}
       </Heading>
       <Card>
         <form onSubmit={submit} className="grid gap-4">

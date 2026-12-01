@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useMatch, Link } from "react-router-dom"
+import { NavLink, Outlet, useLocation, useMatch, Link } from "react-router-dom"
 
 import { useAuth } from "./auth"
 import { Avatar, cx } from "./ui"
@@ -13,6 +13,7 @@ interface Item {
 /** The frame around every signed-in page: top bar on a computer, tabs along the bottom on a phone. */
 export function Shell() {
   const { me, logout } = useAuth()
+  const settingUp = new URLSearchParams(useLocation().search).get("first") === "1"
   const inLearner = useMatch("/app/learner/:id/*")
   const learnerId = inLearner?.params.id ?? (me?.role === "STUDENT" ? me.students[0]?.id : undefined)
   const learner = me?.students.find((s) => s.id === learnerId)
@@ -55,7 +56,7 @@ export function Shell() {
               <span className="text-xs font-bold text-[#61759f]">· all children</span>
             </Link>
           ) : null}
-          <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Main">
+          <nav className={cx("ml-auto hidden items-center gap-1", !settingUp && "md:flex")} aria-label="Main">
             {items.map((i) => (
               <NavLink key={i.to} to={i.to} end={i.end} className={link}>
                 {i.label}
@@ -80,7 +81,7 @@ export function Shell() {
       <main className="mx-auto max-w-6xl px-4 py-6 md:py-8">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid border-t border-[#dce8f8] bg-white md:hidden" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }} aria-label="Main">
+      <nav hidden={settingUp} className="fixed inset-x-0 bottom-0 z-20 grid border-t border-[#dce8f8] bg-white md:hidden" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }} aria-label="Main">
         {items.map((i) => (
           <NavLink
             key={i.to}
