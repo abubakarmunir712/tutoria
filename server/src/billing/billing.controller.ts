@@ -87,6 +87,8 @@ export class BillingReturnController {
         ? transactionId.slice(0, 20)
         : undefined,
     );
-    return returnPage(payment);
+    // On the web, the customer came from the site: offer a way back to their credits there.
+    const web = process.env.WEB_BASE_URL?.trim().replace(/\/+$/, '');
+    return returnPage(payment, web ? `${web}/app/credits` : undefined);
   }
 }

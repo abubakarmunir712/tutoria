@@ -34,6 +34,8 @@ services:
       THETELLER_MODE: ${THETELLER_MODE:-test}
       # The public address of this server: theTeller sends customers back to ${PUBLIC_BASE_URL}/billing/return.
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # The website, so the payment result page can link back to it (for example https://trytutoria.com).
+      WEB_BASE_URL: ${WEB_BASE_URL:-}
     volumes:
       - uploads:/app/uploads
     depends_on:
