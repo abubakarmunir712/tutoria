@@ -1,6 +1,9 @@
 import { QuizMode } from '@prisma/client';
 import {
   IsEnum,
+  IsInt,
+  Max,
+  Min,
   IsOptional,
   IsString,
   IsUUID,
@@ -60,4 +63,25 @@ export class SubmitAssignmentDto {
   @IsString()
   @MaxLength(1000)
   reflection?: string;
+}
+
+export class StartChallengeDto {
+  @IsUUID()
+  studentId: string;
+
+  @IsString()
+  @Length(1, 60)
+  subject: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  topic?: string;
+}
+
+export class ChallengeAnswerDto {
+  @IsInt()
+  @Min(0)
+  @Max(3)
+  pick: number;
 }

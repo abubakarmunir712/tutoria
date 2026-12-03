@@ -47,6 +47,7 @@ export const KIND_LABEL: Record<string, string> = {
   CHECK: "Quick check",
   ASSIGNMENT: "Assignment",
   GRADE: "Marking",
+  CHALLENGE: "Tutoria Challenge",
 }
 
 export const MASTERY_LABEL: Record<string, string> = {

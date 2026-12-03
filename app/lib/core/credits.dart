@@ -41,7 +41,7 @@ class CreditEntry {
   final double credits;
   final String? note;
 
-  /// For USAGE: ASK, ASK_IMAGE, TRANSCRIBE, SPEAK or GRADE.
+  /// For USAGE: ASK, ASK_IMAGE, TRANSCRIBE, SPEAK, GRADE or CHALLENGE.
   final String? kind;
   final DateTime createdAt;
 
@@ -52,6 +52,7 @@ class CreditEntry {
       'TRANSCRIBE' => 'Voice question',
       'SPEAK' => 'Spoken answer',
       'GRADE' => 'Quiz marking',
+      'CHALLENGE' => 'Tutoria Challenge',
       _ => 'Tutoring',
     },
     'PURCHASE' => note ?? 'Credits bought',

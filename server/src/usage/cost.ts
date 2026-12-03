@@ -67,6 +67,7 @@ export function estimateCost(
     1_000_000;
   switch (kind) {
     case 'ASK':
+    case 'CHALLENGE':
       return text();
     case 'ASK_IMAGE':
       return text() + p.visionPerCall;

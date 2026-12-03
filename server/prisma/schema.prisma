@@ -82,6 +82,7 @@ model Student {
   badges        StudentBadge[]
   usage         UsageLog[]
   quizAttempts  QuizAttempt[]
+  challenges    ChallengeAttempt[]
   mastery       TopicMastery[]
   submissions   AssignmentSubmission[]
   conversations Conversation[]
@@ -137,6 +138,7 @@ enum UsageKind {
   TRANSCRIBE
   SPEAK
   GRADE
+  CHALLENGE
 }
 
 // One thing a learner did that earned XP (a typed question, a homework photo, a spoken question).
@@ -573,4 +575,27 @@ model RedeemCodeUse {
 
   @@unique([codeId, userId])
   @@index([userId])
+}
+
+// A Tutoria Challenge: ten multiple-choice questions written from the curriculum for the learner's
+// class and subject (or one topic). The questions, with the right answer, stay on the server; the
+// app is only shown the options and learns the right one after answering.
+model ChallengeAttempt {
+  id         String    @id @default(uuid())
+  studentId  String
+  subject    String
+  topic      String?
+  // [{ question, options: string[4], correct: 0-3, explanation }]
+  questions  Json
+  // The option picked for each question so far, in order.
+  picks      Json      @default("[]")
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  // Right answers, once finished.
+  score      Int?
+  xp         Int       @default(0)
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, startedAt])
 }
