@@ -61,7 +61,7 @@ With `EXTRA_DOMAINS` set (the normal setup), the two names are separate sites:
 
 Without `EXTRA_DOMAINS`, `DOMAIN` serves all of the above on one name.
 
-The legal pages contain highlighted `[Insert ...]` placeholders (legal entity name, privacy email, address, phone). Fill them in `web/src/site/content/privacy.html`, `web/src/site/content/terms.html` and `web/src/site/DeleteAccountPage.tsx`, then redeploy. The drafts also say they need review by a Ghana-qualified lawyer before publication.
+The legal pages (`web/src/site/content/privacy.html`, `terms.html`, `web/src/site/DeleteAccountPage.tsx`) carry the operator's details. The drafts still need review by a Ghana-qualified lawyer before publication.
 
 ## Credits and payments
 
