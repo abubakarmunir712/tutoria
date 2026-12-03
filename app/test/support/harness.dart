@@ -14,6 +14,7 @@ import 'package:tutoria/core/leaderboard.dart';
 import 'package:tutoria/core/models.dart';
 import 'package:tutoria/core/photos.dart';
 import 'package:tutoria/core/progress.dart';
+import 'package:tutoria/core/challenge.dart';
 import 'package:tutoria/core/quiz.dart';
 import 'package:tutoria/core/voice.dart';
 import 'package:tutoria/features/auth/auth_state.dart';
@@ -202,6 +203,51 @@ class FakeApi extends ApiClient {
         needsRevision: const [],
         unfinished: unfinishedQuiz,
       );
+
+  /// Tutoria Challenge: two questions, the right option being "B" for both.
+  final picks = <int>[];
+
+  @override
+  Future<Challenge> startChallenge({
+    required String learnerId,
+    required String subject,
+    String? topic,
+  }) async {
+    picks.clear();
+    return const Challenge(
+      id: 'c1',
+      subject: 'Mathematics',
+      questions: [
+        ChallengeQuestion(
+          text: 'What is 2 + 2?',
+          options: ['3', '4', '5', '6'],
+        ),
+        ChallengeQuestion(
+          text: 'What is 3 + 3?',
+          options: ['5', '6', '7', '8'],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<ChallengeOutcome> answerChallenge({
+    required String challengeId,
+    required int pick,
+  }) async {
+    picks.add(pick);
+    final done = picks.length == 2;
+    final score = picks.where((p) => p == 1).length;
+    return ChallengeOutcome(
+      correct: pick == 1,
+      correctIndex: 1,
+      explanation: 'Add them together.',
+      finished: done,
+      result: done
+          ? ChallengeResult(score: score, total: 2, xp: 8 + 3 * score)
+          : null,
+    );
+  }
 
   @override
   Future<QuizAttempt> startQuiz({

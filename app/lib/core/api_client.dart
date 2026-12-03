@@ -6,6 +6,7 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart' show XFile;
 
 import 'api_config.dart';
+import 'challenge.dart';
 import 'conversations.dart';
 import 'credits.dart';
 import 'leaderboard.dart';
@@ -435,6 +436,40 @@ class ApiClient {
       ),
     );
     return QuizAttempt.fromJson(await _decode(res));
+  }
+
+  /// Start a Tutoria Challenge (ten multiple-choice questions), or pick up the unfinished one.
+  Future<Challenge> startChallenge({
+    required String learnerId,
+    required String subject,
+    String? topic,
+  }) async {
+    final res = await _authed(
+      (t) => _client.post(
+        _uri('/challenge'),
+        headers: _json(t),
+        body: jsonEncode({
+          'studentId': learnerId,
+          'subject': subject,
+          'topic': ?topic,
+        }),
+      ),
+    );
+    return Challenge.fromJson(await _decode(res));
+  }
+
+  Future<ChallengeOutcome> answerChallenge({
+    required String challengeId,
+    required int pick,
+  }) async {
+    final res = await _authed(
+      (t) => _client.post(
+        _uri('/challenge/$challengeId/answer'),
+        headers: _json(t),
+        body: jsonEncode({'pick': pick}),
+      ),
+    );
+    return ChallengeOutcome.fromJson(await _decode(res));
   }
 
   Future<AnswerOutcome> answerQuestion({

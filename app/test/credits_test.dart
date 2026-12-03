@@ -252,7 +252,7 @@ void main() {
     await store.refresh('u-student');
     expect(store.summary!.balance, 80);
 
-    await t.tap(find.text('Tutoria Challenge'));
+    await t.tap(find.text('Help me with my homework'));
     await settle(t);
     expect(store.summary!.balance, 79.2);
   });
@@ -272,7 +272,7 @@ void main() {
       api: api,
       me: studentMe,
     );
-    await t.tap(find.text('Tutoria Challenge'));
+    await t.tap(find.text('Help me with my homework'));
     await settle(t);
 
     expect(find.text("You're out of credits"), findsOneWidget); // the dialog

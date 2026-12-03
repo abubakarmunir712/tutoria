@@ -18,6 +18,7 @@ import '../../core/voice.dart';
 import '../auth/auth_state.dart';
 import '../credits/out_of_credits.dart';
 import '../progress/reward_toast.dart';
+import '../quiz/challenge_screen.dart';
 import 'conversations_screen.dart';
 
 class _ChatMessage {
@@ -414,6 +415,19 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Tutoria Challenge: ten multiple-choice questions on this subject (or the topic opened from).
+  void _openChallenge() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ChallengeScreen(
+          learnerId: widget.learnerId!,
+          subject: widget.subject,
+          topic: widget.topic,
+        ),
+      ),
+    );
+  }
+
   Future<void> _choosePhotoSource() async {
     if (_sending) return;
     final source = await showModalBottomSheet<ImageSource>(
@@ -584,6 +598,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     subject: widget.subject,
                     onPrompt: _sendText,
                     onPhoto: _choosePhotoSource,
+                    onChallenge: widget.learnerId == null
+                        ? null
+                        : _openChallenge,
                   )
                 : ListView.builder(
                     controller: _scroll,
@@ -626,11 +643,15 @@ class _EmptyChat extends StatelessWidget {
     required this.subject,
     required this.onPrompt,
     required this.onPhoto,
+    this.onChallenge,
   });
 
   final String subject;
   final ValueChanged<String> onPrompt;
   final VoidCallback onPhoto;
+
+  /// Opens the multiple-choice Tutoria Challenge (without a learner, it falls back to a chat prompt).
+  final VoidCallback? onChallenge;
 
   @override
   Widget build(BuildContext context) {
@@ -668,7 +689,9 @@ class _EmptyChat extends StatelessWidget {
           TButton(
             label: label,
             style: TButtonStyle.soft,
-            onPressed: () => onPrompt(message),
+            onPressed: () => label == 'Tutoria Challenge' && onChallenge != null
+                ? onChallenge!()
+                : onPrompt(message),
           ),
           const SizedBox(height: TSpace.md),
         ],
