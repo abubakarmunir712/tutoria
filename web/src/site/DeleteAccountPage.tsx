@@ -105,7 +105,7 @@ export function DeleteAccountPage() {
 
             <h2>Cannot sign in?</h2>
             <p>
-              Email <span className="tbd">[Insert privacy email]</span> from the address you signed up with, with the subject "Delete
+              Email privacy@trytutoria.com from the address you signed up with, with the subject "Delete
               my Tutoria account", and we will delete it after confirming it is you. For a child's information, a parent or guardian
               can ask.
             </p>

@@ -23,7 +23,7 @@ Done:
 
 Still to do:
 1. **Selling credits.** See "Payments on Google Play" below. Decide this before submitting.
-2. **Fill in the blanks on the public pages.** The privacy page (and the new delete page) still show `[Insert privacy email]`, the registered entity name, address and phone as yellow placeholders. Google checks the privacy policy link, so these must be real. The privacy policy should also say deletion happens immediately on request and which records are kept (payments).
+2. **Public pages.** Done: the privacy policy, terms and delete page carry the operator's details (Goldforest Marketing Services, privacy@trytutoria.com, Tema address and phone). The privacy policy should also say deletion happens immediately on request and which records are kept (payments); check the wording before submitting.
 3. **Target audience in the Play Console.** Choose the age groups honestly (including under 13). Google then applies its Families policy and may ask for more.
 4. **Store listing:** short description (80 characters), full description, 512×512 icon, 1024×500 feature graphic, at least 2 phone screenshots.
 5. **Test login for Google's reviewers**, because the app needs an account.
