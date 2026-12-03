@@ -313,6 +313,28 @@ export interface QuizResult {
   mode: "QUIZ" | "CHECK"
 }
 
+export interface ChallengeInfo {
+  id: string
+  subject: string
+  topic: string | null
+  total: number
+  questions: { question: string; options: string[] }[]
+  /** The questions already answered, with the key. */
+  review: { pick: number; correct: boolean; correctIndex: number; explanation: string }[]
+  finished: boolean
+  score: number | null
+  xp: number
+}
+
+export interface ChallengeOutcome {
+  index: number
+  correct: boolean
+  correctIndex: number
+  explanation: string
+  finished: boolean
+  result: { score: number; total: number; xp: number; progress?: QuizResult["progress"] } | null
+}
+
 export interface QuizAttempt {
   attemptId: string
   mode: "QUIZ" | "CHECK"
@@ -432,6 +454,9 @@ export const api = {
   resumeQuiz: (attemptId: string) => request<QuizAttempt>(`/quiz/attempts/${attemptId}`),
   answerQuestion: (attemptId: string, questionId: string, answer: string) =>
     request<AnswerOutcome>(`/quiz/attempts/${attemptId}/answer`, { body: { questionId, answer } }),
+  startChallenge: (studentId: string, subject: string, topic?: string) =>
+    request<ChallengeInfo>("/challenge", { body: { studentId, subject, topic } }),
+  answerChallenge: (id: string, pick: number) => request<ChallengeOutcome>(`/challenge/${id}/answer`, { body: { pick } }),
   assignment: (studentId: string, topicId: string) => request<AssignmentInfo>(`/quiz/topics/${topicId}/assignment`, { query: { studentId } }),
   submitAssignment: (studentId: string, topicId: string, response: string, reflection?: string) =>
     request<{ verdict: Verdict; feedback: string; progress?: QuizResult["progress"] }>(`/quiz/topics/${topicId}/assignment`, {

@@ -33,6 +33,19 @@ export function AskPage({ learner }: { learner: Learner }) {
           )
         })}
       </div>
+      <h2 className="mb-1 mt-8 text-lg font-black text-[#08185b]">Tutoria Challenge</h2>
+      <p className="mb-3 text-sm font-semibold text-[#61759f]">10 multiple-choice questions. Pick a subject and test what you know.</p>
+      <div className="flex flex-wrap gap-2">
+        {subjects.map((s) => (
+          <Link
+            key={s.id}
+            to={`${base}/challenge/${encodeURIComponent(s.name)}`}
+            className="rounded-full bg-[#0561e6] px-4 py-2 text-sm font-extrabold text-white hover:bg-[#0245b0]"
+          >
+            ⚡ {s.name}
+          </Link>
+        ))}
+      </div>
       <h2 className="mb-3 mt-8 text-lg font-black text-[#08185b]">Earlier chats</h2>
       <Loader state={history}>
         {(list) =>
@@ -300,7 +313,13 @@ export function ChatPage({ learner }: { learner: Learner }) {
             <p className="text-sm font-semibold text-[#61759f]">Ask me anything, or send a photo of your homework.</p>
             <div className="mx-auto mt-4 grid max-w-sm gap-2">
               {starters.map((s) => (
-                <button key={s} onClick={() => sendText(topic ? `${s} on ${topic}` : s)} className="rounded-2xl bg-[#e2f1fe] px-4 py-3 text-sm font-extrabold text-[#0245b0] hover:bg-[#d3e9fd]">
+                <button
+                  key={s}
+                  onClick={() =>
+                    s === "Tutoria Challenge"
+                      ? nav(`${base}/challenge/${encodeURIComponent(subjectName)}${topic ? `?topic=${encodeURIComponent(topic)}` : ""}`)
+                      : sendText(topic ? `${s} on ${topic}` : s)
+                  } className="rounded-2xl bg-[#e2f1fe] px-4 py-3 text-sm font-extrabold text-[#0245b0] hover:bg-[#d3e9fd]">
                   {s}
                 </button>
               ))}

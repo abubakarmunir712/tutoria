@@ -37,8 +37,29 @@ export class ChallengeService {
     this.baseUrl = config.get('AI_SERVICE_URL', 'http://localhost:8000');
   }
 
+  /** Starts in progress, so a double tap or a reload while the questions are being written shares
+   *  one request instead of paying for a second set. */
+  private readonly starting = new Map<
+    string,
+    Promise<ReturnType<ChallengeService['view']>>
+  >();
+
   /** Start a challenge (or pick up the one left half-done): ten questions on the learner's class. */
-  async start(
+  start(
+    userId: string,
+    dto: { studentId: string; subject: string; topic?: string },
+  ) {
+    const key = `${userId}|${dto.studentId}|${dto.subject}|${dto.topic?.trim() ?? ''}`;
+    const running = this.starting.get(key);
+    if (running) return running;
+    const started = this.begin(userId, dto).finally(() =>
+      this.starting.delete(key),
+    );
+    this.starting.set(key, started);
+    return started;
+  }
+
+  private async begin(
     userId: string,
     dto: { studentId: string; subject: string; topic?: string },
   ) {

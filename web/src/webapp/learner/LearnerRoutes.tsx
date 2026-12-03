@@ -5,6 +5,7 @@ import { ErrorNote } from "../ui"
 import { ChatPage, AskPage } from "./Chat"
 import { LearnerHome } from "./LearnerHome"
 import { LearnPage, SubjectPage } from "./Learn"
+import { ChallengePage } from "./Challenge"
 import { AssignmentPage, QuizPage } from "./Quiz"
 import { LearnerProgress } from "./LearnerProgress"
 
@@ -22,6 +23,7 @@ export function LearnerRoutes() {
       <Route path="learn/:subject" element={<SubjectPage learner={learner} />} />
       <Route path="ask" element={<AskPage learner={learner} />} />
       <Route path="ask/:subject" element={<ChatPage learner={learner} />} />
+      <Route path="challenge/:subject" element={<ChallengePage learner={learner} />} />
       <Route path="quiz/:unitId" element={<QuizPage learner={learner} />} />
       <Route path="assignment/:unitId" element={<AssignmentPage learner={learner} />} />
       <Route path="progress" element={<LearnerProgress learner={learner} />} />

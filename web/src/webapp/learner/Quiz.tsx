@@ -113,7 +113,7 @@ export function QuizPage({ learner }: { learner: Learner }) {
 function Result({ result, topic, back }: { result: QuizResult; topic: string; back: string }) {
   return (
     <div className="mx-auto max-w-2xl">
-      <Card className="text-center">
+      <Card className="!text-center">
         <div className="text-5xl">{result.percent >= 80 ? "🏆" : result.percent >= 50 ? "👏" : "💪"}</div>
         <h1 className="mt-2 text-3xl font-black text-[#08185b]">{result.percent}%</h1>
         <p className="font-extrabold text-[#61759f]">
