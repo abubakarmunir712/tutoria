@@ -6,6 +6,7 @@ Run: uvicorn service:app --reload --port 8000  (from pipeline/src/)
 
 import json
 import logging
+import random
 import re
 import time
 from pathlib import Path
@@ -19,6 +20,8 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from llm import get_llm_provider  # noqa: E402
+from llm.prompts import GRADE_NAMES  # noqa: E402
+from challenge import CHALLENGE_SYSTEM, add_new, challenge_prompt, parse_questions  # noqa: E402
 from grading import ASSIGNMENT_SYSTEM, QUESTION_SYSTEM, assignment_prompt, parse_grade, question_prompt  # noqa: E402
 from speech import speakable_text  # noqa: E402
 from usage import collecting  # noqa: E402
@@ -179,6 +182,66 @@ def grade(req: GradeRequest):
     except ValueError as e:
         log.warning("grader reply unusable: %s", e)
         raise HTTPException(502, "The marker gave an unusable reply")
+
+
+class ChallengeRequest(BaseModel):
+    grade: str
+    subject: str
+    topic: str | None = None
+    count: int = 10
+
+
+class ChallengeQuestion(BaseModel):
+    question: str
+    options: list[str]
+    correct: int
+    explanation: str
+
+
+class ChallengeResponse(BaseModel):
+    questions: list[ChallengeQuestion]
+    usage: list[dict] = []
+
+
+def _challenge_context(grade: str, subject: str, topic: str | None) -> list[dict]:
+    """Curriculum records to write from: the chosen topic, or a spread across the whole subject."""
+    if topic:
+        return retrieve(topic, grade, subject, top_k=6)
+    names = [t["name"] for strand in topics_for(grade, subject) for t in strand["topics"]]
+    random.shuffle(names)
+    seen, context = set(), []
+    for name in names[:6]:
+        for c in retrieve(name, grade, subject, top_k=2):
+            if c["indicator_code"] not in seen:
+                seen.add(c["indicator_code"])
+                context.append(c)
+    return context
+
+
+@app.post("/challenge", response_model=ChallengeResponse)
+def challenge(req: ChallengeRequest):
+    """Tutoria Challenge: multiple-choice questions for a class and subject (optionally one topic),
+    written from the curriculum. The correct answer is returned only to the tutor server."""
+    count = max(1, min(req.count, 10))
+    context = _challenge_context(req.grade, req.subject, req.topic)
+    if not context:
+        raise HTTPException(404, "No curriculum found for this class and subject")
+    llm = get_llm_provider()
+    grade_name = GRADE_NAMES.get(req.grade, req.grade)
+    questions: list[dict] = []
+    with collecting() as usage:
+        for _ in range(3):  # a reply with unusable questions is topped up, not trusted
+            raw = llm.generate_json(
+                CHALLENGE_SYSTEM,
+                challenge_prompt(grade_name, req.subject, context, count - len(questions) + 1, [q["question"] for q in questions]),
+            )
+            questions = add_new(questions, parse_questions(raw), count)
+            if len(questions) >= count:
+                break
+    if len(questions) < count:
+        log.warning("challenge: only %d usable questions", len(questions))
+        raise HTTPException(502, "Could not write the challenge questions")
+    return ChallengeResponse(questions=questions, usage=usage.as_list())
 
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
