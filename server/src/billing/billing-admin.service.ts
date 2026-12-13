@@ -220,7 +220,9 @@ export class BillingAdminService {
       orderBy: { createdAt: 'desc' },
       take,
       skip,
-      include: { user: { select: { fullName: true, email: true } } },
+      include: {
+        user: { select: { id: true, fullName: true, email: true, phone: true } },
+      },
     });
     return rows.map((p) => ({
       id: p.id,
@@ -258,6 +260,7 @@ export class BillingAdminService {
         id: true,
         fullName: true,
         email: true,
+        phone: true,
         role: true,
         creditBalance: true,
       },
@@ -285,6 +288,7 @@ export class BillingAdminService {
         id: u.id,
         fullName: u.fullName,
         email: u.email,
+        phone: u.phone,
         role: u.role,
         balance: u.creditBalance.toNumber(),
         requests30: t?._count ?? 0,
@@ -302,11 +306,34 @@ export class BillingAdminService {
     const since = new Date(Date.now() - 30 * DAY_MS);
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, fullName: true, email: true, creditBalance: true },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        role: true,
+        creditBalance: true,
+        createdAt: true,
+        consentAt: true,
+        students: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            grade: true,
+            stats: { select: { xp: true, questions: true, lastActiveAt: true } },
+          },
+        },
+      },
     });
     if (!user) throw new NotFoundException('Account not found');
-    const [history, byKind] = await Promise.all([
+    const [history, payments, byKind] = await Promise.all([
       this.credits.history(userId, 50),
+      this.prisma.payment.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+      }),
       this.prisma.usageLog.groupBy({
         by: ['kind'],
         where: { userId, ok: true, createdAt: { gte: since } },
@@ -324,7 +351,30 @@ export class BillingAdminService {
       id: user.id,
       fullName: user.fullName,
       email: user.email,
+      phone: user.phone,
+      role: user.role,
+      createdAt: user.createdAt,
+      consentAt: user.consentAt,
       balance: user.creditBalance.toNumber(),
+      learners: user.students.map((s) => ({
+        id: s.id,
+        name: s.name,
+        grade: s.grade,
+        xp: s.stats?.xp ?? 0,
+        questions: s.stats?.questions ?? 0,
+        lastActiveAt: s.stats?.lastActiveAt ?? null,
+      })),
+      payments: payments.map((p) => ({
+        id: p.id,
+        transactionId: p.transactionId,
+        status: p.status,
+        packName: p.packName,
+        credits: Number(p.credits),
+        amountGhs: p.amountMinor / 100,
+        reason: p.providerReason,
+        createdAt: p.createdAt,
+        paidAt: p.paidAt,
+      })),
       history,
       usage30: byKind.map((k) => ({
         kind: k.kind,

@@ -178,7 +178,7 @@ Section 3, items 5–8 aren't named in the client's weeks-based plan. They were 
 - [ ] Curriculum accuracy/SME sign-off pass (separate from code verification) — needed before any "exam-safe" claim, ongoing across M1–M3 as more subjects are ingested
 - [ ] Confirm which 1–2 subjects Joel wants prioritized for full build beyond the M1 test slice — blocks start of M2 full ingestion
 - [ ] Confirm whether SHS curriculum PDFs follow the same direct-link pattern as B4–B6/B7–B9 (not yet verified)
-- [ ] Confirm the credits model with Joel: credits are charged per request at cost (USD cost x credits per USD, default 100) with no margin added, welcome credits default to 50, and packs/prices/cedi rate are placeholders. Needs theTeller test keys to try a payment end to end
+- [ ] Confirm the credits model with Joel: credits are charged per request at cost (USD cost x credits per USD, default 100) with no margin added, new accounts start with 0 credits, and packs/prices/cedi rate are placeholders. Needs theTeller test keys to try a payment end to end
 - [ ] Confirm leaderboards are wanted (built in M3 as a weekly class board with first name + initial and an opt-out; remove or keep per Joel)
 - [ ] Confirm with Joel that Quizzes/Assessments, Assignments, Diagnostics + Remediation and Progression Tracking (Section 3, items 5–8) belong in Milestone 3 (built there; not named in the weeks-based roadmap)
 

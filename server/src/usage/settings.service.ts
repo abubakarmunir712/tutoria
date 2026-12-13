@@ -36,7 +36,7 @@ export interface BillingSettings {
 export const DEFAULT_BILLING: BillingSettings = {
   creditsPerUsd: 100,
   usdToGhs: 12,
-  signupBonusCredits: 50,
+  signupBonusCredits: 0,
   creditsEnforced: 0,
 };
 

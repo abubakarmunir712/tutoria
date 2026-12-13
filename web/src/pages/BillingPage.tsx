@@ -13,6 +13,7 @@ import {
   getCodes,
   importCodes,
   setCodeActive,
+  getAccount,
   getAccounts,
   getBilling,
   getPayments,
@@ -20,6 +21,7 @@ import {
   saveBillingSettings,
   updateModel,
   updatePack,
+  type AccountDetail,
   type AccountRow,
   type AiModel,
   type Billing,
@@ -27,7 +29,7 @@ import {
   type CreditPack,
   type RedeemCodeRow,
 } from "@/lib/api"
-import { ago, num, usd } from "@/lib/format"
+import { ago, gradeLabel, num, usd } from "@/lib/format"
 import { usePoll } from "@/lib/use-poll"
 
 const field =
@@ -60,6 +62,7 @@ const Note = ({ note }: { note: { ok: boolean; text: string } | null }) =>
 
 export function BillingPage() {
   const billing = usePoll(getBilling, null)
+  const [openId, setOpenId] = useState<string | null>(null)
   if (!billing.data) {
     return billing.error ? <ErrorNote message={billing.error} onRetry={billing.reload} /> : <Empty>Loading…</Empty>
   }
@@ -91,8 +94,9 @@ export function BillingPage() {
       <ModelsCard models={b.models} onChanged={billing.reload} />
       <PacksCard b={b} onChanged={billing.reload} />
       <CodesCard />
-      <PaymentsCard />
-      <AccountsCard />
+      <PaymentsCard onOpen={setOpenId} />
+      <AccountsCard onOpen={setOpenId} />
+      {openId && <AccountDialog id={openId} onClose={() => setOpenId(null)} />}
     </div>
   )
 }
@@ -392,7 +396,125 @@ function PacksCard({ b, onChanged }: { b: Billing; onChanged: () => void }) {
   )
 }
 
-function PaymentsCard() {
+const Phone = ({ n }: { n: string }) => (
+  <a href={`tel:${n}`} className="text-xs font-semibold text-[#0561e6] hover:underline" onClick={(e) => e.stopPropagation()}>{n}</a>
+)
+
+const STATUS_STYLE = { PAID: "bg-green-100 text-green-800", FAILED: "bg-red-100 text-red-800", PENDING: "bg-yellow-100 text-yellow-800" }
+
+/** Everything about one account, so staff can call someone who did not finish paying. */
+function AccountDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { data, error, reload } = usePoll(() => getAccount(id), null, [id])
+  const d: AccountDetail | null = data ?? null
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose()
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onClose])
+  const row = (label: string, value: React.ReactNode) => (
+    <div className="flex justify-between gap-4 border-t py-2 text-sm first:border-t-0">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right font-semibold">{value}</span>
+    </div>
+  )
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
+      <aside role="dialog" aria-label="Account details" className="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-extrabold text-[#08185b]">{d?.fullName ?? "Account"}</h2>
+            {d && <span className="text-sm text-muted-foreground">{d.role === "PARENT" ? "Parent" : d.role === "STUDENT" ? "Learner" : d.role}</span>}
+          </div>
+          <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
+        </div>
+        {error && <ErrorNote message={error} onRetry={reload} />}
+        {!d ? (
+          <Empty>Loading…</Empty>
+        ) : (
+          <div className="space-y-6">
+            <div>
+              <a href={`tel:${d.phone}`} className="inline-flex h-11 items-center rounded-full bg-[#0561e6] px-5 text-base font-bold text-white">Call {d.phone}</a>
+              <div className="mt-3">
+                {row("Phone", <a href={`tel:${d.phone}`} className="text-[#0561e6] hover:underline">{d.phone}</a>)}
+                {row("Email", <a href={`mailto:${d.email}`} className="text-[#0561e6] hover:underline">{d.email}</a>)}
+                {row("Credits", credits(d.balance))}
+                {row("Joined", new Date(d.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))}
+                {row("Accepted terms", d.consentAt ? new Date(d.consentAt).toLocaleDateString("en-GB") : "No record")}
+              </div>
+            </div>
+
+            <section>
+              <h3 className="mb-1 font-bold">Payments</h3>
+              {d.payments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No payments.</p>
+              ) : (
+                <div className="space-y-2">
+                  {d.payments.map((p) => (
+                    <div key={p.id} className="flex items-start justify-between gap-3 rounded-2xl bg-[#f6f9ff] p-3 text-sm">
+                      <div>
+                        <b>{p.packName}</b> · {credits(p.credits)} credits
+                        <div className="text-xs text-muted-foreground">{ago(p.createdAt)} · ref <span className="font-mono">{p.transactionId}</span></div>
+                        {p.reason && <div className="text-xs text-muted-foreground">{p.reason}</div>}
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold tabular-nums">GHS {p.amountGhs.toFixed(2)}</div>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_STYLE[p.status]}`}>{p.status}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="mb-1 font-bold">Learners</h3>
+              {d.learners.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No learners added.</p>
+              ) : (
+                d.learners.map((l) => (
+                  <div key={l.id} className="flex justify-between gap-3 border-t py-2 text-sm first:border-t-0">
+                    <span><b>{l.name}</b> <span className="text-muted-foreground">{gradeLabel(l.grade)}</span></span>
+                    <span className="text-muted-foreground">{num(l.xp)} XP · {num(l.questions)} questions · {ago(l.lastActiveAt)}</span>
+                  </div>
+                ))
+              )}
+            </section>
+
+            <section>
+              <h3 className="mb-1 font-bold">Use in the last 30 days</h3>
+              {d.usage30.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None.</p>
+              ) : (
+                d.usage30.map((u) => (
+                  <div key={u.kind} className="flex justify-between border-t py-2 text-sm first:border-t-0">
+                    <span>{u.kind}</span>
+                    <span className="tabular-nums text-muted-foreground">{num(u.requests)} requests · {credits(u.credits)} credits · {money(u.costUsd)}</span>
+                  </div>
+                ))
+              )}
+            </section>
+
+            <section>
+              <h3 className="mb-1 font-bold">Credit history</h3>
+              {d.history.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No movements.</p>
+              ) : (
+                d.history.slice(0, 20).map((h) => (
+                  <div key={h.id} className="flex justify-between gap-3 border-t py-2 text-sm first:border-t-0">
+                    <span>{h.note || h.type}<div className="text-xs text-muted-foreground">{ago(h.createdAt)}</div></span>
+                    <span className={`font-bold tabular-nums ${h.credits < 0 ? "text-destructive" : "text-green-700"}`}>{h.credits > 0 ? "+" : ""}{credits(h.credits)}</span>
+                  </div>
+                ))
+              )}
+            </section>
+          </div>
+        )}
+      </aside>
+    </div>
+  )
+}
+
+function PaymentsCard({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, error, reload } = usePoll(getPayments, 20_000)
   return (
     <Card title="Recent payments">
@@ -419,7 +541,7 @@ function PaymentsCard() {
               {data.map((p) => (
                 <tr key={p.id} className="border-t">
                   <td className="py-2">{ago(p.createdAt)}</td>
-                  <td className="py-2">{p.user ? <>{p.user.fullName}<div className="text-xs text-muted-foreground">{p.user.email}</div></> : <span className="text-muted-foreground">Deleted account</span>}</td>
+                  <td className="py-2">{p.user ? <><button type="button" className="text-left font-semibold text-[#0561e6] hover:underline" onClick={() => onOpen(p.user!.id)}>{p.user.fullName}</button><div className="text-xs text-muted-foreground">{p.user.email}</div><Phone n={p.user.phone} /></> : <span className="text-muted-foreground">Deleted account</span>}</td>
                   <td className="py-2">{p.packName}</td>
                   <td className="py-2 text-right tabular-nums">{credits(p.credits)}</td>
                   <td className="py-2 text-right tabular-nums">GHS {p.amountGhs.toFixed(2)}<div className="text-xs text-muted-foreground">{usd(p.usd)} at {p.usdToGhs}</div></td>
@@ -438,7 +560,7 @@ function PaymentsCard() {
   )
 }
 
-function AccountRowView({ a, onChanged }: { a: AccountRow; onChanged: () => void }) {
+function AccountRowView({ a, onChanged, onOpen }: { a: AccountRow; onChanged: () => void; onOpen: (id: string) => void }) {
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState("")
   const [note, setNote] = useState("")
@@ -446,7 +568,7 @@ function AccountRowView({ a, onChanged }: { a: AccountRow; onChanged: () => void
   return (
     <>
       <tr className="border-t">
-        <td className="py-2">{a.fullName}<div className="text-xs text-muted-foreground">{a.email}</div></td>
+        <td className="py-2"><button type="button" className="text-left font-semibold text-[#0561e6] hover:underline" onClick={() => onOpen(a.id)}>{a.fullName}</button><div className="text-xs text-muted-foreground">{a.email}</div><Phone n={a.phone} /></td>
         <td className="py-2 text-right font-bold tabular-nums">{credits(a.balance)}</td>
         <td className="py-2 text-right tabular-nums">{num(a.requests30)}</td>
         <td className="py-2 text-right tabular-nums">{num(a.inputTokens30)}</td>
@@ -483,7 +605,7 @@ function AccountRowView({ a, onChanged }: { a: AccountRow; onChanged: () => void
   )
 }
 
-function AccountsCard() {
+function AccountsCard({ onOpen }: { onOpen: (id: string) => void }) {
   const [search, setSearch] = useState("")
   const [term, setTerm] = useState("")
   useEffect(() => {
@@ -517,7 +639,7 @@ function AccountsCard() {
             </thead>
             <tbody>
               {data.map((a) => (
-                <AccountRowView key={a.id} a={a} onChanged={reload} />
+                <AccountRowView key={a.id} a={a} onChanged={reload} onOpen={onOpen} />
               ))}
             </tbody>
           </table>

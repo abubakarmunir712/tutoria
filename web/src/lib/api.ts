@@ -326,7 +326,7 @@ export interface PaymentRow {
   amountGhs: number
   usdToGhs: number
   reason: string | null
-  user: { fullName: string; email: string } | null
+  user: { id: string; fullName: string; email: string; phone: string } | null
   createdAt: string
   paidAt: string | null
 }
@@ -335,6 +335,7 @@ export interface AccountRow {
   id: string
   fullName: string
   email: string
+  phone: string
   role: string
   balance: number
   requests30: number
@@ -343,6 +344,31 @@ export interface AccountRow {
   cachedTokens30: number
   credits30: number
   costUsd30: number
+}
+
+export interface AccountDetail {
+  id: string
+  fullName: string
+  email: string
+  phone: string
+  role: string
+  createdAt: string
+  consentAt: string | null
+  balance: number
+  learners: { id: string; name: string; grade: string | null; xp: number; questions: number; lastActiveAt: string | null }[]
+  payments: {
+    id: string
+    transactionId: string
+    status: "PENDING" | "PAID" | "FAILED"
+    packName: string
+    credits: number
+    amountGhs: number
+    reason: string | null
+    createdAt: string
+    paidAt: string | null
+  }[]
+  history: { id: string; type: string; credits: number; balanceAfter: number; note: string | null; createdAt: string }[]
+  usage30: { kind: string; requests: number; credits: number; costUsd: number }[]
 }
 
 export const getBilling = () => request<Billing>("/admin/billing")
@@ -363,6 +389,7 @@ export const deletePack = (id: string) =>
 export const getPayments = () => request<PaymentRow[]>("/admin/billing/payments?take=30")
 export const getAccounts = (search: string) =>
   request<AccountRow[]>(`/admin/billing/accounts?take=30${search ? `&search=${encodeURIComponent(search)}` : ""}`)
+export const getAccount = (id: string) => request<AccountDetail>(`/admin/billing/accounts/${id}`)
 export const adjustCredits = (id: string, credits: number, note: string) =>
   request<{ balance: number }>(`/admin/billing/accounts/${id}/credits`, { method: "POST", body: { credits, note } })
 export const grantNewcomers = (credits: number, note: string) =>
