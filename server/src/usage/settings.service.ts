@@ -37,7 +37,7 @@ export const DEFAULT_BILLING: BillingSettings = {
   creditsPerUsd: 100,
   usdToGhs: 12,
   signupBonusCredits: 0,
-  creditsEnforced: 0,
+  creditsEnforced: 1,
 };
 
 @Injectable()
