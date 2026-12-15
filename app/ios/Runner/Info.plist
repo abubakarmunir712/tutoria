@@ -31,6 +31,8 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Tutoria connects to the development server on your local network while testing.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Tutoria uses the camera so you can take a photo of your homework question.</string>
 	<key>NSMicrophoneUsageDescription</key>
