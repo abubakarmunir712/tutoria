@@ -12,15 +12,19 @@ workflows:
       flutter: stable
       xcode: latest
       cocoapods: default
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.trytutoria.app
       vars:
+        BUNDLE_ID: com.trytutoria.app
         # The numeric "Apple ID" of the app: App Store Connect > the app > App Information.
         APP_STORE_APPLE_ID: "6843319737"
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
+      - name: Set up the keychain for signing
+        script: keychain initialize
+      - name: Create or fetch the certificate and profile through the App Store Connect key
+        script: app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+      - name: Add the certificate to the keychain
+        script: keychain add-certificates
       - name: Set up signing on the Xcode project
         script: xcode-project use-profiles
       - name: Build the IPA
